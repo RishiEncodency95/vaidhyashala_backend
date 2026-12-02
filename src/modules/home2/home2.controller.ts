@@ -52,6 +52,40 @@ export const updatePublish = asyncHandler(async (req: Request, res: Response) =>
   res.status(200).json(ApiResponse.ok("Publish settings saved", publish));
 });
 
+// ─── Admin: home banners (hero slides) ───────────────────────────────────────
+
+export const listBanners = asyncHandler(async (_req: Request, res: Response) => {
+  res.status(200).json(ApiResponse.ok("Banners fetched", await home2Service.listBanners()));
+});
+
+export const getBanner = asyncHandler(async (req: Request, res: Response) => {
+  res.status(200).json(ApiResponse.ok("Banner fetched", await home2Service.getBanner(String(req.params.id))));
+});
+
+export const createBanner = asyncHandler(async (req: Request, res: Response) => {
+  const banner = await home2Service.createBanner(req.body, adminId(req));
+  revalidateWebsite();
+  res.status(201).json(ApiResponse.created("Banner created", banner));
+});
+
+export const updateBanner = asyncHandler(async (req: Request, res: Response) => {
+  const banner = await home2Service.updateBanner(String(req.params.id), req.body, adminId(req));
+  revalidateWebsite();
+  res.status(200).json(ApiResponse.ok("Banner saved", banner));
+});
+
+export const deleteBanner = asyncHandler(async (req: Request, res: Response) => {
+  const result = await home2Service.deleteBanner(String(req.params.id));
+  revalidateWebsite();
+  res.status(200).json(ApiResponse.ok("Banner deleted", result));
+});
+
+export const reorderBanners = asyncHandler(async (req: Request, res: Response) => {
+  const banners = await home2Service.reorderBanners(req.body.ids, adminId(req));
+  revalidateWebsite();
+  res.status(200).json(ApiResponse.ok("Banner order saved", banners));
+});
+
 // ─── Admin: appointment requests ─────────────────────────────────────────────
 
 export const listAppointments = asyncHandler(async (req: Request, res: Response) => {

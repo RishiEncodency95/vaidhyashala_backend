@@ -23,6 +23,8 @@ export type Home2SectionKey = (typeof HOME2_SECTION_KEYS)[number];
 export const defaultHome2Sections = {
   hero: {
     isActive: true,
+    // Seconds per slide when more than one banner is live (slides: Admin → Home Banners)
+    autoplaySeconds: 6,
     eyebrow: "Rooted in Ayurveda. Focused on you.",
     titleLine1: "Your care.",
     titleLine2: "Our Ayurvedic",

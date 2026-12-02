@@ -12,6 +12,9 @@ import {
   createConsultationSchema,
   updateAppointmentSchema,
   idParamSchema,
+  createBannerSchema,
+  updateBannerSchema,
+  reorderBannersSchema,
 } from "./home2.schema";
 
 /** Admin panel: /api/cms/home2 — login + Content / Enquiries permission required */
@@ -29,6 +32,14 @@ home2AdminRouter.get("/defaults", canView, controller.getDefaults);
 home2AdminRouter.put("/sections/:section", canEdit, validateRequest(sectionParamSchema), controller.updateSection);
 home2AdminRouter.put("/seo", canEdit, validateRequest(seoSchema), controller.updateSeo);
 home2AdminRouter.put("/publish", canEdit, validateRequest(publishSchema), controller.updatePublish);
+
+// Home banners (hero slides). "/reorder" must come before "/:id"
+home2AdminRouter.get("/banners", canView, controller.listBanners);
+home2AdminRouter.post("/banners", canEdit, validateRequest(createBannerSchema), controller.createBanner);
+home2AdminRouter.put("/banners/reorder", canEdit, validateRequest(reorderBannersSchema), controller.reorderBanners);
+home2AdminRouter.get("/banners/:id", canView, validateRequest(idParamSchema), controller.getBanner);
+home2AdminRouter.put("/banners/:id", canEdit, validateRequest(updateBannerSchema), controller.updateBanner);
+home2AdminRouter.delete("/banners/:id", canEdit, validateRequest(idParamSchema), controller.deleteBanner);
 
 home2AdminRouter.get("/appointments", canViewEnquiries, controller.listAppointments);
 home2AdminRouter.patch("/appointments/:id", canReplyEnquiries, validateRequest(updateAppointmentSchema), controller.updateAppointment);

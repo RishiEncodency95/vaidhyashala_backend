@@ -1,7 +1,9 @@
 import { Home2Page } from "../../models/home2/Home2Page.model";
 import { AppointmentRequest, AppointmentStatus } from "../../models/home2/AppointmentRequest.model";
+import { HomeBanner } from "../../models/home2/HomeBanner.model";
 import { ApiError } from "../../utils/ApiError";
 import { CONSULTATION_SERVICES, CONSULTATION_SLOTS, HOME2_PAGE_KEY, HOME2_SECTION_KEYS, Home2SectionKey, defaultHome2Sections, defaultHome2Seo } from "./home2.defaults";
+import type { BannerInput } from "./home2.schema";
 
 // ─── Page (sections + SEO + publish) ─────────────────────────────────────────
 
@@ -33,7 +35,10 @@ export const updatePublish = async (data: Record<string, unknown>, updatedBy?: s
 /** The website's own content, for "Sync / Reset Website Data" (nothing is saved) */
 export const getDefaults = () => ({ sections: defaultHome2Sections, seo: defaultHome2Seo });
 
-/** Everything the website needs for /home in one request. Hidden sections come back as null. */
+/**
+ * Everything the website needs for /home in one request. Hidden sections come back as null.
+ * The hero comes back as `{ autoplaySeconds, slides }`: the banners that are on and inside their schedule.
+ */
 export const getPublicHome2 = async () => {
   const page = await getPage();
   const sections = page.sections as Record<string, Record<string, unknown>>;
@@ -41,7 +46,142 @@ export const getPublicHome2 = async () => {
   for (const key of HOME2_SECTION_KEYS) {
     result[key] = sections[key]?.isActive === false ? null : sections[key];
   }
+  if (result.hero) {
+    const autoplay = Number(sections.hero?.autoplaySeconds);
+    result.hero = {
+      autoplaySeconds: Number.isFinite(autoplay) && autoplay > 0 ? autoplay : DEFAULT_AUTOPLAY_SECONDS,
+      slides: await liveBanners(),
+    };
+  }
   return result;
+};
+
+// ─── Home banners (hero slides) ──────────────────────────────────────────────
+
+const DEFAULT_AUTOPLAY_SECONDS = 6;
+
+const LEGACY_HERO_FIELDS = [
+  "eyebrow",
+  "titleLine1",
+  "titleLine2",
+  "titleHighlight",
+  "subtitle",
+  "primaryButtonLabel",
+  "primaryButtonLink",
+  "secondaryButtonLabel",
+  "secondaryButtonLink",
+  "image",
+  "imageAlt",
+] as const;
+
+/** What the website gets for each slide */
+const PUBLIC_BANNER_FIELDS = [...LEGACY_HERO_FIELDS, "mobileImage", "startAt", "endAt"].join(" ");
+
+let migration: Promise<void> | null = null;
+
+/**
+ * Before banners existed the hero was one set of fields on the page. The first time banners are
+ * read, that hero becomes the first banner, so the website looks the same after the upgrade.
+ * The flag is claimed atomically, so this happens once even with several server processes.
+ */
+const ensureBannersMigrated = () => {
+  migration ??= (async () => {
+    await getOrCreatePage();
+    const before = await Home2Page.findOneAndUpdate(
+      { key: HOME2_PAGE_KEY, "sections.hero.bannersMigrated": { $ne: true } },
+      { $set: { "sections.hero.bannersMigrated": true } },
+    ).lean();
+    if (!before || (await HomeBanner.exists({}))) return;
+    const hero = (before.sections?.hero ?? {}) as Record<string, unknown>;
+    const fields = Object.fromEntries(LEGACY_HERO_FIELDS.map((f) => [f, typeof hero[f] === "string" ? hero[f] : ""]));
+    await HomeBanner.create({ ...fields, isActive: true, order: 1, updatedBy: before.updatedBy });
+  })().catch((error) => {
+    migration = null;
+    throw error;
+  });
+  return migration;
+};
+
+const liveBanners = async (now = new Date()) => {
+  await ensureBannersMigrated();
+  return HomeBanner.find({
+    isActive: true,
+    $and: [
+      { $or: [{ startAt: null }, { startAt: { $lte: now } }] },
+      { $or: [{ endAt: null }, { endAt: { $gt: now } }] },
+    ],
+  })
+    .sort({ order: 1, createdAt: 1 })
+    .select(PUBLIC_BANNER_FIELDS)
+    .lean();
+};
+
+/** Schedule dates arrive as ISO strings; null clears the limit */
+const toBannerDoc = (input: Partial<BannerInput>) => {
+  const { startAt, endAt, ...rest } = input;
+  const doc: Record<string, unknown> = { ...rest };
+  if (startAt !== undefined) doc.startAt = startAt ? new Date(startAt) : null;
+  if (endAt !== undefined) doc.endAt = endAt ? new Date(endAt) : null;
+  return doc;
+};
+
+export const listBanners = async () => {
+  await ensureBannersMigrated();
+  return HomeBanner.find().sort({ order: 1, createdAt: 1 }).lean();
+};
+
+export const getBanner = async (id: string) => {
+  const banner = await HomeBanner.findById(id).lean();
+  if (!banner) throw ApiError.notFound("Banner not found.");
+  return banner;
+};
+
+export const createBanner = async (input: Partial<BannerInput>, updatedBy?: string) => {
+  // Migrate first, otherwise the old hero would never become a banner
+  await ensureBannersMigrated();
+  const last = await HomeBanner.findOne().sort({ order: -1 }).select("order").lean();
+  const banner = await HomeBanner.create({ ...toBannerDoc(input), order: (last?.order ?? 0) + 1, updatedBy });
+  return banner.toObject();
+};
+
+export const updateBanner = async (id: string, input: Partial<BannerInput>, updatedBy?: string) => {
+  const banner = await HomeBanner.findById(id);
+  if (!banner) throw ApiError.notFound("Banner not found.");
+  banner.set({ ...toBannerDoc(input), updatedBy });
+  // The body may change only one side of the schedule or of the title, so check the result
+  if (!banner.titleLine1 && !banner.titleLine2 && !banner.titleHighlight) {
+    throw ApiError.badRequest("Validation failed", ["titleLine1: Please enter the banner title"]);
+  }
+  if (banner.startAt && banner.endAt && banner.endAt.getTime() <= banner.startAt.getTime()) {
+    throw ApiError.badRequest("Validation failed", ["endAt: The end date must be after the start date"]);
+  }
+  await banner.save();
+  return banner.toObject();
+};
+
+export const deleteBanner = async (id: string) => {
+  const banner = await HomeBanner.findByIdAndDelete(id);
+  if (!banner) throw ApiError.notFound("Banner not found.");
+  return { deleted: true };
+};
+
+/** `ids` in their new order; banners left out keep their place after the listed ones */
+export const reorderBanners = async (ids: string[], updatedBy?: string) => {
+  const unique = [...new Set(ids)];
+  await HomeBanner.bulkWrite(
+    unique.map((id, index) => ({
+      updateOne: { filter: { _id: id }, update: { $set: { order: index + 1, updatedBy } } },
+    })),
+  );
+  const rest = await HomeBanner.find({ _id: { $nin: unique } }).sort({ order: 1, createdAt: 1 }).select("_id").lean();
+  if (rest.length) {
+    await HomeBanner.bulkWrite(
+      rest.map((b, index) => ({
+        updateOne: { filter: { _id: b._id }, update: { $set: { order: unique.length + index + 1 } } },
+      })),
+    );
+  }
+  return listBanners();
 };
 
 // ─── Appointment requests ────────────────────────────────────────────────────

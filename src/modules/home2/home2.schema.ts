@@ -13,6 +13,7 @@ const list = <T extends z.ZodRawShape>(shape: T, max = 30) => z.array(z.object(s
 export const sectionSchemas = {
   hero: z.object({
     isActive: z.boolean(),
+    autoplaySeconds: z.number().int().min(3, "At least 3 seconds per slide").max(30, "At most 30 seconds per slide"),
     eyebrow: text(120),
     titleLine1: text(80),
     titleLine2: text(80),
@@ -132,6 +133,55 @@ export const partialSectionSchemas = Object.fromEntries(
 export const sectionParamSchema = z.object({
   params: z.object({ section: z.enum(HOME2_SECTION_KEYS) }),
 });
+
+// ─── Home banners (hero slides) ──────────────────────────────────────────────
+
+// An ISO date-time, or null for "no limit"
+const scheduleDate = z.iso.datetime({ offset: true, error: "Invalid date and time" }).nullable();
+
+const bannerBody = z.object({
+  eyebrow: text(120),
+  titleLine1: text(80),
+  titleLine2: text(80),
+  titleHighlight: text(80),
+  subtitle: text(400),
+  primaryButtonLabel: text(60),
+  primaryButtonLink: text(300),
+  secondaryButtonLabel: text(60),
+  secondaryButtonLink: text(300),
+  image: text(1000),
+  mobileImage: text(1000),
+  imageAlt: text(300),
+  isActive: z.boolean(),
+  startAt: scheduleDate,
+  endAt: scheduleDate,
+});
+
+const endAfterStart = (b: { startAt?: string | null; endAt?: string | null }) =>
+  !b.startAt || !b.endAt || new Date(b.endAt).getTime() > new Date(b.startAt).getTime();
+const END_AFTER_START = { message: "The end date must be after the start date", path: ["endAt"] };
+
+export const createBannerSchema = z.object({
+  body: bannerBody
+    .partial()
+    .strict()
+    .refine((b) => Boolean(b.titleLine1 || b.titleLine2 || b.titleHighlight), {
+      message: "Please enter the banner title",
+      path: ["titleLine1"],
+    })
+    .refine(endAfterStart, END_AFTER_START),
+});
+
+export const updateBannerSchema = z.object({
+  params: z.object({ id: objectId }),
+  body: bannerBody.partial().strict().refine(endAfterStart, END_AFTER_START),
+});
+
+export const reorderBannersSchema = z.object({
+  body: z.object({ ids: z.array(objectId).min(1).max(100) }).strict(),
+});
+
+export type BannerInput = z.infer<typeof bannerBody>;
 
 // ─── Appointment requests ────────────────────────────────────────────────────
 
