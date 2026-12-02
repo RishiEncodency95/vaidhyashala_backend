@@ -139,15 +139,33 @@ export const sectionParamSchema = z.object({
 // An ISO date-time, or null for "no limit"
 const scheduleDate = z.iso.datetime({ offset: true, error: "Invalid date and time" }).nullable();
 
+/**
+ * Longest text that still fits the Home hero design: the website's own banner text plus a few
+ * characters. A title line over its limit wraps onto an extra line. Keep in step with
+ * admin/components/home-banners/bannerUtils.ts (BANNER_LIMITS).
+ */
+export const BANNER_LIMITS = {
+  eyebrow: 40, // "Rooted in Ayurveda. Focused on you." = 35
+  titleLine1: 15, // "Your care." = 10
+  titleLine2: 16, // "Our Ayurvedic" = 13 (one line holds about 16)
+  titleHighlight: 14, // "approach." = 9
+  subtitle: 100, // 95
+  primaryButtonLabel: 24, // "Book a Consultation" = 19
+  secondaryButtonLabel: 22, // "Explore Therapies" = 17
+} as const;
+
+const limited = (max: number) =>
+  z.string().trim().max(max, `Keep it within ${max} characters so the banner design stays the same`);
+
 const bannerBody = z.object({
-  eyebrow: text(120),
-  titleLine1: text(80),
-  titleLine2: text(80),
-  titleHighlight: text(80),
-  subtitle: text(400),
-  primaryButtonLabel: text(60),
+  eyebrow: limited(BANNER_LIMITS.eyebrow),
+  titleLine1: limited(BANNER_LIMITS.titleLine1),
+  titleLine2: limited(BANNER_LIMITS.titleLine2),
+  titleHighlight: limited(BANNER_LIMITS.titleHighlight),
+  subtitle: limited(BANNER_LIMITS.subtitle),
+  primaryButtonLabel: limited(BANNER_LIMITS.primaryButtonLabel),
   primaryButtonLink: text(300),
-  secondaryButtonLabel: text(60),
+  secondaryButtonLabel: limited(BANNER_LIMITS.secondaryButtonLabel),
   secondaryButtonLink: text(300),
   image: text(1000),
   mobileImage: text(1000),

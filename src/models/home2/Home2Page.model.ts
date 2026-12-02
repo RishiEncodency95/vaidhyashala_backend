@@ -28,7 +28,7 @@ const sectionsSchema = new Schema(
     hero: {
       isActive: active,
       // The slides themselves are HomeBanner documents (Admin → Home Banners)
-      autoplaySeconds: { type: Number, default: 6 },
+      autoplaySeconds: { type: Number, default: 5 },
       // Set once the single hero below has been copied into the first HomeBanner
       bannersMigrated: { type: Boolean, default: false },
       // Single hero of the old layout: only read to create the first banner

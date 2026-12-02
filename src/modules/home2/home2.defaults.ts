@@ -24,7 +24,7 @@ export const defaultHome2Sections = {
   hero: {
     isActive: true,
     // Seconds per slide when more than one banner is live (slides: Admin → Home Banners)
-    autoplaySeconds: 6,
+    autoplaySeconds: 5,
     eyebrow: "Rooted in Ayurveda. Focused on you.",
     titleLine1: "Your care.",
     titleLine2: "Our Ayurvedic",

@@ -48,9 +48,13 @@ export const getPublicHome2 = async () => {
   }
   if (result.hero) {
     const autoplay = Number(sections.hero?.autoplaySeconds);
+    const now = new Date();
+    const [slides, nextStartAt] = await Promise.all([liveBanners(now), nextBannerStart(now)]);
     result.hero = {
       autoplaySeconds: Number.isFinite(autoplay) && autoplay > 0 ? autoplay : DEFAULT_AUTOPLAY_SECONDS,
-      slides: await liveBanners(),
+      slides,
+      // Only the time, not the banner: an open page fetches again then, so it appears on time
+      nextStartAt,
     };
   }
   return result;
@@ -58,7 +62,7 @@ export const getPublicHome2 = async () => {
 
 // ─── Home banners (hero slides) ──────────────────────────────────────────────
 
-const DEFAULT_AUTOPLAY_SECONDS = 6;
+const DEFAULT_AUTOPLAY_SECONDS = 5;
 
 const LEGACY_HERO_FIELDS = [
   "eyebrow",
@@ -114,6 +118,16 @@ const liveBanners = async (now = new Date()) => {
     .sort({ order: 1, createdAt: 1 })
     .select(PUBLIC_BANNER_FIELDS)
     .lean();
+};
+
+/** When the next scheduled banner that is switched on starts; null if none */
+const nextBannerStart = async (now = new Date()) => {
+  // The end date is always after the start date (checked on save)
+  const next = await HomeBanner.findOne({ isActive: true, startAt: { $gt: now } })
+    .sort({ startAt: 1 })
+    .select("startAt")
+    .lean();
+  return next?.startAt ?? null;
 };
 
 /** Schedule dates arrive as ISO strings; null clears the limit */
