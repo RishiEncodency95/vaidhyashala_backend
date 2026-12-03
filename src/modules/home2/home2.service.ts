@@ -3,7 +3,7 @@ import { AppointmentRequest, AppointmentStatus } from "../../models/home2/Appoin
 import { HomeBanner } from "../../models/home2/HomeBanner.model";
 import { ApiError } from "../../utils/ApiError";
 import { CONSULTATION_SERVICES, CONSULTATION_SLOTS, HOME2_PAGE_KEY, HOME2_SECTION_KEYS, Home2SectionKey, defaultHome2Sections, defaultHome2Seo } from "./home2.defaults";
-import type { BannerInput } from "./home2.schema";
+import { BANNER_IMAGE_REQUIRED, type BannerInput } from "./home2.schema";
 
 // ─── Page (sections + SEO + publish) ─────────────────────────────────────────
 
@@ -162,9 +162,10 @@ export const updateBanner = async (id: string, input: Partial<BannerInput>, upda
   const banner = await HomeBanner.findById(id);
   if (!banner) throw ApiError.notFound("Banner not found.");
   banner.set({ ...toBannerDoc(input), updatedBy });
-  // The body may change only one side of the schedule or of the title, so check the result
-  if (!banner.titleLine1 && !banner.titleLine2 && !banner.titleHighlight) {
-    throw ApiError.badRequest("Validation failed", ["titleLine1: Please enter the banner title"]);
+  // The image cannot be removed. Quick changes that leave it out (on/off switch) still work on
+  // older banners saved without one; saving the full form needs it.
+  if (input.image !== undefined && !banner.image) {
+    throw ApiError.badRequest("Validation failed", [`image: ${BANNER_IMAGE_REQUIRED}`]);
   }
   if (banner.startAt && banner.endAt && banner.endAt.getTime() <= banner.startAt.getTime()) {
     throw ApiError.badRequest("Validation failed", ["endAt: The end date must be after the start date"]);

@@ -24,6 +24,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const { HomeBanner } = await import("../src/models/home2/HomeBanner.model");
   const { defaultHome2Sections, defaultHome2Seo } = await import("../src/modules/home2/home2.defaults");
 
+  // src/config/cloudinary.ts reloads .env with override: point at the test database again
+  process.env.MONGODB_URI = process.env.MONGODB_URI!.replace(/(mongodb(?:\+srv)?:\/\/[^/]+\/)([^?]*)/, `$1${TEST_DB}`);
   await mongoose.connect(process.env.MONGODB_URI!, { serverSelectionTimeoutMS: 10000 });
   const dbName = mongoose.connection.db!.databaseName;
   if (dbName !== TEST_DB) throw new Error(`Refusing to run: connected to ${dbName}`);
@@ -58,6 +60,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   };
   const publicHero = async () => (await call("GET", "/website/home2", undefined, null)).data.hero;
   const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+  const IMG = "https://res.cloudinary.com/demo/banner.webp";
 
   // ── 1. Old hero becomes the first banner ───────────────────────────────────
   console.log("── Migration of the old single hero");
@@ -88,17 +91,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const r = await call("POST", "/cms/home2/banners", body);
     check(name, r.status === 400 && r.errors.join(" ").includes(expect), { status: r.status, errors: r.errors });
   };
-  await bad("no title → rejected", { subtitle: "x" }, "titleLine1: Please enter the banner title");
-  await bad("title line 1 with 16 chars → rejected", { titleLine1: "x".repeat(16) }, "titleLine1: Keep it within 15");
-  await bad("title line 2 with 17 chars → rejected", { titleLine1: "A", titleLine2: "x".repeat(17) }, "titleLine2: Keep it within 16");
-  await bad("highlight with 15 chars → rejected", { titleLine1: "A", titleHighlight: "x".repeat(15) }, "titleHighlight: Keep it within 14");
-  await bad("eyebrow with 41 chars → rejected", { titleLine1: "A", eyebrow: "x".repeat(41) }, "eyebrow: Keep it within 40");
-  await bad("subtitle with 101 chars → rejected", { titleLine1: "A", subtitle: "x".repeat(101) }, "subtitle: Keep it within 100");
-  await bad("button 1 with 25 chars → rejected", { titleLine1: "A", primaryButtonLabel: "x".repeat(25) }, "primaryButtonLabel: Keep it within 24");
-  await bad("button 2 with 23 chars → rejected", { titleLine1: "A", secondaryButtonLabel: "x".repeat(23) }, "secondaryButtonLabel: Keep it within 22");
-  await bad("unknown field → rejected", { titleLine1: "A", order: 5 }, "Unrecognized key");
-  await bad("wrong date → rejected", { titleLine1: "A", startAt: "tomorrow" }, "startAt: Invalid date and time");
-  await bad("end before start → rejected", { titleLine1: "A", startAt: iso(3600e3), endAt: iso(1800e3) }, "endAt: The end date must be after the start date");
+  // Only the banner image is required
+  await bad("no image (only a schedule) → rejected", { startAt: iso(3600e3), isActive: false }, "image: Please upload the banner image");
+  await bad("title, text and buttons but no image → rejected", { titleLine1: "Sale", subtitle: "Big sale", primaryButtonLabel: "Shop" }, "image: Please upload the banner image");
+  await bad("only spaces as the image → rejected", { image: "   " }, "image: Please upload the banner image");
+  const pictureOnly = await call("POST", "/cms/home2/banners", { image: IMG, isActive: false });
+  check("image only, no title / text / buttons / dates → saved", pictureOnly.status === 201 && pictureOnly.data.titleLine1 === "" && pictureOnly.data.primaryButtonLabel === "", pictureOnly);
+  const pictureScheduled = await call("POST", "/cms/home2/banners", { image: IMG, startAt: iso(3600e3), endAt: iso(7200e3) });
+  check("image + schedule only → saved", pictureScheduled.status === 201, pictureScheduled);
+  for (const b of [pictureOnly, pictureScheduled]) if (b.data?._id) await call("DELETE", `/cms/home2/banners/${b.data._id}`);
+  await bad("title line 1 with 16 chars → rejected", { image: IMG, titleLine1: "x".repeat(16) }, "titleLine1: Keep it within 15");
+  await bad("title line 2 with 17 chars → rejected", { image: IMG, titleLine1: "A", titleLine2: "x".repeat(17) }, "titleLine2: Keep it within 16");
+  await bad("highlight with 15 chars → rejected", { image: IMG, titleLine1: "A", titleHighlight: "x".repeat(15) }, "titleHighlight: Keep it within 14");
+  await bad("eyebrow with 41 chars → rejected", { image: IMG, titleLine1: "A", eyebrow: "x".repeat(41) }, "eyebrow: Keep it within 40");
+  await bad("subtitle with 101 chars → rejected", { image: IMG, titleLine1: "A", subtitle: "x".repeat(101) }, "subtitle: Keep it within 100");
+  await bad("button 1 with 25 chars → rejected", { image: IMG, titleLine1: "A", primaryButtonLabel: "x".repeat(25) }, "primaryButtonLabel: Keep it within 24");
+  await bad("button 2 with 23 chars → rejected", { image: IMG, titleLine1: "A", secondaryButtonLabel: "x".repeat(23) }, "secondaryButtonLabel: Keep it within 22");
+  await bad("unknown field → rejected", { image: IMG, titleLine1: "A", order: 5 }, "Unrecognized key");
+  await bad("wrong date → rejected", { image: IMG, titleLine1: "A", startAt: "tomorrow" }, "startAt: Invalid date and time");
+  await bad("end before start → rejected", { image: IMG, titleLine1: "A", startAt: iso(3600e3), endAt: iso(1800e3) }, "endAt: The end date must be after the start date");
   const exact = await call("POST", "/cms/home2/banners", {
     eyebrow: "x".repeat(40),
     titleLine1: "x".repeat(15),
@@ -107,15 +118,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     subtitle: "x".repeat(100),
     primaryButtonLabel: "x".repeat(24),
     secondaryButtonLabel: "x".repeat(22),
+    image: IMG,
     isActive: false,
   });
   check("text exactly at every limit → accepted", exact.status === 201, exact);
-  const spaces = await call("POST", "/cms/home2/banners", { titleLine1: "   Trimmed   ", isActive: false });
+  const spaces = await call("POST", "/cms/home2/banners", { image: IMG, titleLine1: "   Trimmed   ", isActive: false });
   check("extra spaces are trimmed", spaces.status === 201 && spaces.data.titleLine1 === "Trimmed", spaces.data?.titleLine1);
 
   // ── 4. Schedule ─────────────────────────────────────────────────────────────
   console.log("\n── Schedule");
-  const mk = async (body: Record<string, unknown>) => (await call("POST", "/cms/home2/banners", body)).data;
+  const mk = async (body: Record<string, unknown>) => (await call("POST", "/cms/home2/banners", { image: IMG, ...body })).data;
   const live = await mk({ titleLine1: "Live now", primaryButtonLink: "/products" });
   const window_ = await mk({ titleLine1: "In window", startAt: iso(-3600e3), endAt: iso(3600e3) });
   const future = await mk({ titleLine1: "Starts later", startAt: iso(3600e3) });
@@ -148,8 +160,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   console.log("\n── Edit");
   let r = await call("PUT", `/cms/home2/banners/${future._id}`, { endAt: iso(1800e3) });
   check("only end date sent, before saved start → rejected", r.status === 400 && r.errors.join().includes("endAt"), r);
-  r = await call("PUT", `/cms/home2/banners/${live._id}`, { titleLine1: "", titleLine2: "", titleHighlight: "" });
-  check("clearing the whole title → rejected", r.status === 400 && r.errors.join().includes("titleLine1"), r);
+  r = await call("PUT", `/cms/home2/banners/${live._id}`, { image: "" });
+  check("removing the image → rejected", r.status === 400 && r.errors.join().includes("image: Please upload the banner image"), r);
+  r = await call("PUT", `/cms/home2/banners/${live._id}`, { image: "", titleLine1: "Still text" });
+  check("removing the image is rejected even with text", r.status === 400 && r.errors.join().includes("image"), r);
+  r = await call("PUT", `/cms/home2/banners/${live._id}`, { titleLine1: "", subtitle: "", primaryButtonLabel: "", primaryButtonLink: "" });
+  check("clearing all text and buttons (image stays) → saved", r.status === 200 && r.data.titleLine1 === "" && r.data.image === IMG, r.data);
+  await call("PUT", `/cms/home2/banners/${live._id}`, { titleLine1: "Live now", primaryButtonLink: "/products" });
+  // An image-only banner: saved, live, and on the website without any text
+  const pic = (await call("POST", "/cms/home2/banners", { image: "https://res.cloudinary.com/demo/sale.webp", imageAlt: "Monsoon sale" })).data;
+  const picSlide = (await publicHero()).slides.find((s: { _id: string }) => s._id === pic._id);
+  check("image-only banner goes live on the website", picSlide && picSlide.image.endsWith("sale.webp") && picSlide.titleLine1 === "" && picSlide.primaryButtonLabel === "", picSlide);
+  await call("DELETE", `/cms/home2/banners/${pic._id}`);
+  // The migrated old banner has no image: its on/off switch still works, a full save needs one
+  r = await call("PUT", `/cms/home2/banners/${firstId}`, { isActive: false });
+  check("old banner without image: switch off works", r.status === 200 && r.data.isActive === false, r);
+  r = await call("PUT", `/cms/home2/banners/${firstId}`, { isActive: true });
+  check("old banner without image: switch on works", r.status === 200 && r.data.isActive === true, r);
+  r = await call("PUT", `/cms/home2/banners/${firstId}`, { titleLine1: "Your ca", image: "" });
+  check("old banner without image: saving the form asks for the image", r.status === 400 && r.errors.join().includes("image"), r);
   r = await call("PUT", `/cms/home2/banners/${live._id}`, { titleLine1: "x".repeat(16) });
   check("edit over the limit → rejected", r.status === 400, r);
   r = await call("PUT", `/cms/home2/banners/${live._id}`, { subtitle: "New subtitle" });

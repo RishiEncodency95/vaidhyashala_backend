@@ -175,6 +175,9 @@ const bannerBody = z.object({
   endAt: scheduleDate,
 });
 
+/** The banner image is the only required field: text, buttons and dates are all optional */
+export const BANNER_IMAGE_REQUIRED = "Please upload the banner image. Everything else is optional.";
+
 const endAfterStart = (b: { startAt?: string | null; endAt?: string | null }) =>
   !b.startAt || !b.endAt || new Date(b.endAt).getTime() > new Date(b.startAt).getTime();
 const END_AFTER_START = { message: "The end date must be after the start date", path: ["endAt"] };
@@ -183,10 +186,7 @@ export const createBannerSchema = z.object({
   body: bannerBody
     .partial()
     .strict()
-    .refine((b) => Boolean(b.titleLine1 || b.titleLine2 || b.titleHighlight), {
-      message: "Please enter the banner title",
-      path: ["titleLine1"],
-    })
+    .refine((b) => Boolean(b.image), { message: BANNER_IMAGE_REQUIRED, path: ["image"] })
     .refine(endAfterStart, END_AFTER_START),
 });
 

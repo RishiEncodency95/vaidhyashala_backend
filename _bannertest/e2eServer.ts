@@ -16,6 +16,8 @@ process.env.PORT = "5099";
   const { Admin } = await import("../src/models/Admin.model");
   const { defaultHome2Sections, defaultHome2Seo } = await import("../src/modules/home2/home2.defaults");
 
+  // src/config/cloudinary.ts reloads .env with override: point at the test database again
+  process.env.MONGODB_URI = process.env.MONGODB_URI!.replace(/(mongodb(?:\+srv)?:\/\/[^/]+\/)([^?]*)/, `$1${TEST_DB}`);
   await mongoose.connect(process.env.MONGODB_URI!, { serverSelectionTimeoutMS: 10000 });
   if (mongoose.connection.db!.databaseName !== TEST_DB) throw new Error("Refusing: not the test database");
   await mongoose.connection.db!.dropDatabase();
