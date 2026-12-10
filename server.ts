@@ -7,6 +7,16 @@ import { logger } from "./src/utils/logger";
 import { autoSeedSuperAdmin } from "./src/utils/autoSeed";
 import { seedSystemServicesIfEmpty } from "./src/modules/systemServices/systemServices.service";
 import { startEnquirySweep } from "./src/modules/chat/enquiryRouting.service";
+import { startWebsiteSchedule } from "./src/modules/chat/chat.website";
+import { warmPassages } from "./src/modules/chat/chat.training";
+import { startTeamRefresh } from "./src/modules/chat/chat.team";
+import { attachCallSocket } from "./src/modules/chat/chat.pipeline";
+import { attachPhoneSocket } from "./src/modules/calling/calling.bridge";
+import { startCampaignWorker } from "./src/modules/calling/calling.campaigns";
+import { startRecordingSweep } from "./src/modules/calling/calling.settings";
+import { seedPresetAgentsOnce } from "./src/modules/calling/calling.presets";
+import { startCallbackSweep } from "./src/modules/chat/chat.callback";
+import { startSiteSettingsRefresh } from "./src/modules/chatbot/chatbot.runtime";
 
 const startServer = async (): Promise<void> => {
   try {
@@ -17,6 +27,18 @@ const startServer = async (): Promise<void> => {
     await seedSystemServicesIfEmpty();
     // Notification Settings: reassign / report enquiries not answered in time
     startEnquirySweep();
+    // Callbacks left halfway (no OTP / time / language yet) go to the team with what is known
+    startCallbackSweep();
+    // Admin -> Chatbot Settings (voice, call limits, OTP...): read now and every minute
+    startSiteSettingsRefresh();
+    // The chatbot reads the website by itself, daily (admin -> AI Training -> Website)
+    startWebsiteSchedule();
+    warmPassages();
+    startTeamRefresh();
+    // AI Calling: ready-made voice agents, bulk-calling worker, recording retention sweep
+    await seedPresetAgentsOnce();
+    startCampaignWorker();
+    startRecordingSweep();
 
     const server = app.listen(env.PORT, () => {
       // ─── Startup Status ───────────────────────────────
@@ -39,6 +61,10 @@ const startServer = async (): Promise<void> => {
 
       console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
     });
+
+    // The chatbot's spoken call over a WebSocket (Deepgram hears, OpenAI thinks, Sarvam speaks) + AI phone calls
+    attachCallSocket(server);
+    attachPhoneSocket(server);
 
     // Graceful shutdown — Ctrl+C ya SIGTERM pe
     const shutdown = async (signal: string) => {

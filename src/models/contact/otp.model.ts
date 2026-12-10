@@ -9,6 +9,8 @@ const otpSchema = new Schema(
     name: { type: String, default: "" },
     eventName: { type: String, default: "BOE2026" },
     isVerified: { type: Boolean, default: false },
+    // wrong codes tried against this OTP: after 5 it is thrown away (a new one must be asked for)
+    attempts: { type: Number, default: 0 },
     expiresAt: {
       type: Date,
       default: () => new Date(Date.now() + 10 * 60 * 1000), // 10 minutes TTL

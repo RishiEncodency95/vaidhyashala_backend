@@ -131,7 +131,7 @@ export const renderCandidateSubmittedEmail = (d: CandidateSubmittedEmailData) =>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
         <td valign="top" class="stack" style="font-family:${FONT};font-size:14px;line-height:1.6;color:${C.navy};">
           <div style="font-size:18px;">Dear <b>${esc(d.candidateName)}</b>,</div>
-          <div style="font-weight:700;margin-top:4px;">Namo Gange Namaskar!</div>
+          <div style="font-weight:700;margin-top:4px;">Namaste!</div>
           <div style="margin-top:6px;">
             Thank you for your interest in becoming a part of <b>Vaidhyashala – Innovative Healing.</b>
             We are pleased to confirm that your application has been successfully received for the position of
@@ -191,7 +191,7 @@ export const renderCandidateSubmittedEmail = (d: CandidateSubmittedEmailData) =>
   const text = [
     `Dear ${d.candidateName},`,
     "",
-    "Namo Gange Namaskar!",
+    "Namaste!",
     "",
     `Thank you for your interest in becoming a part of Vaidhyashala – Innovative Healing. We are pleased to confirm that your application has been successfully received for the position of ${d.jobTitle}.`,
     "",

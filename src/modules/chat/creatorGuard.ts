@@ -22,7 +22,10 @@ const unseal = (): CreatorData => {
   if (digest !== SEALED.sha256) {
     throw new Error("Creator attribution integrity check failed");
   }
-  return Object.freeze(JSON.parse(plain) as CreatorData);
+  // The sealed text names the bot "Salu"; it is called Vidya now (the seal and its integrity check stay as they were)
+  const named = (text: string) => text.replace(/\bSalu\b/g, "Vidya").replace(/सालू|शालू/g, "विद्या");
+  const data = JSON.parse(plain) as CreatorData;
+  return Object.freeze({ hi: named(data.hi), en: named(data.en), prompt: named(data.prompt) });
 };
 
 export const CREATOR_ATTRIBUTION: CreatorData = unseal();

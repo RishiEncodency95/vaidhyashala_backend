@@ -1,24 +1,51 @@
+import crypto from "crypto";
 import Otp from "../../models/contact/otp.model";
 import { env } from "../../config/env";
 import { sendOtpEmail } from "../../services/otpEmail.service";
+import { opusConfigured, sendOpusText } from "../../services/whatsapp.service";
+import { getWhatsAppTemplate } from "../messageTemplates/messageTemplates.service";
+import { WHATSAPP_OTP } from "../messageTemplates/messageTemplates.definitions";
+import { renderPlain } from "../messageTemplates/messageTemplates.render";
 
 // How long a verified OTP stays valid as proof of ownership for a later form submit.
 const VERIFIED_OTP_TTL_MS = 2 * 60 * 60 * 1000;
+// Wrong codes allowed against one OTP; then it is thrown away and a new one must be asked for
+const MAX_WRONG_TRIES = 5;
+
+export const newOtpCode = (): string => crypto.randomInt(100000, 1000000).toString();
+
+/**
+ * A wrong code for this phone / email: counted on its live OTP(s). At MAX_WRONG_TRIES they are deleted, so guessing
+ * all the codes one after another is impossible. Returns true when the OTP was thrown away.
+ */
+async function countWrongTry(who: { phone: string } | { email: string }): Promise<boolean> {
+  const live = { ...who, isVerified: false, expiresAt: { $gt: new Date() } };
+  await Otp.updateMany(live, { $inc: { attempts: 1 } });
+  const burnt = await Otp.deleteMany({ ...live, attempts: { $gte: MAX_WRONG_TRIES } });
+  return burnt.deletedCount > 0;
+}
+const TOO_MANY = "Too many wrong codes. Please ask for a new OTP.";
 
 export const sendPhoneOtpService = async (
   phone: string,
   profile: string = "CONTACT_ENQUIRY",
   name: string = "",
-  eventName: string = "BOE2026"
+  eventName: string = "BOE2026",
+  // (the chat's call now, 28 Nov 2026: the codes sent before for this number stay good until they expire — a second send
+  // no longer turns the code they are reading into a "wrong OTP")
+  options: { keepEarlier?: boolean } = {}
 ) => {
-  // Generate 6 digit numeric OTP
-  const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+  // 6 digits from a secure random source (Math.random can be predicted)
+  const generatedOtp = newOtpCode();
 
-  console.log(`📲 [WhatsApp OTP] Sent to ${phone}: ${generatedOtp}`);
+  // the code itself only in local logs: live logs are read by more people than the visitor
+  if (env.NODE_ENV !== "production") console.log(`📲 [WhatsApp OTP] Sent to ${phone}: ${generatedOtp}`);
 
-  // Attempt sending WhatsApp OTP via Aisensy Gateway
-  const aisensyKey = process.env.AISENSY_API_KEY || process.env.OPUS_API_KEY;
-  const campaignName = process.env.AISENSY_CAMPAIGN_OTP || "otpAuthentication";
+  // WhatsApp OTP: the AiSensy template first; when AiSensy cannot send it, the same OTP as plain text through Opus (below).
+  // Campaign name and Opus wording: admin → Message Templates → WhatsApp → Mobile Verification Code (defaults: .env / built in)
+  const template = await getWhatsAppTemplate(WHATSAPP_OTP);
+  const aisensyKey = (process.env.AISENSY_API_KEY || "").trim();
+  const campaignName = template.campaignName || "otpAuthentication";
 
   // Track whether the gateway actually accepted the message. Previously the result was
   // only logged, so a rejected send still reported "OTP sent" back to the browser.
@@ -26,7 +53,7 @@ export const sendPhoneOtpService = async (
   let gatewayError: string | null = null;
 
   if (!aisensyKey) {
-    gatewayError = "WhatsApp gateway is not configured (AISENSY_API_KEY missing).";
+    gatewayError = "WhatsApp gateway is not configured (AISENSY_API_KEY is not set).";
   } else {
     try {
       const cleanPhone = phone.replace(/\D/g, "");
@@ -87,8 +114,21 @@ export const sendPhoneOtpService = async (
     }
   }
 
-  // Delete previous unverified OTPs for this phone
-  await Otp.deleteMany({ phone, isVerified: false });
+  // Fallback: AiSensy could not send (no key, rejected or unreachable) → the OTP as plain text through Opus
+  if (!accepted && opusConfigured()) {
+    console.warn(`📡 [WhatsApp OTP] AiSensy could not send (${gatewayError}); falling back to Opus...`);
+    const opus = await sendOpusText({ phone, text: renderPlain(template.opusBody, { otp: generatedOtp, name }, true), label: "OTP" });
+    if (opus.ok) {
+      accepted = true;
+      gatewayError = null;
+    } else {
+      gatewayError = `${gatewayError ?? "AiSensy could not send"}; ${opus.error}`;
+      console.error("⚠️ [Opus WhatsApp OTP]:", opus.error);
+    }
+  }
+
+  // Delete previous unverified OTPs for this phone (unless the earlier ones stay good: keepEarlier)
+  if (!options.keepEarlier) await Otp.deleteMany({ phone, isVerified: false });
 
   // Create new OTP record
   const otpRecord = await Otp.create({
@@ -144,10 +184,16 @@ export const verifyPhoneOtpService = async (phone: string, otp: string) => {
 
   if (!record) {
     const hint = env.NODE_ENV !== "production" ? " (or use 123456 in dev)" : "";
+    // The right code, but past its 10 minutes (kept a while after: the TTL index): said so, not "wrong" (28 Nov 2026)
+    const expired = Boolean(await Otp.exists({ phone, otp, isVerified: false }));
+    if (!expired && (await countWrongTry({ phone }))) {
+      return { success: false, expired: true, message: TOO_MANY, msg: TOO_MANY };
+    }
     return {
       success: false,
-      message: `Invalid or expired OTP. Please enter correct OTP${hint}.`,
-      msg: `Invalid or expired OTP. Please enter correct OTP${hint}.`,
+      expired,
+      message: expired ? "This OTP has expired. Please ask for a new one." : `Invalid or expired OTP. Please enter correct OTP${hint}.`,
+      msg: expired ? "This OTP has expired. Please ask for a new one." : `Invalid or expired OTP. Please enter correct OTP${hint}.`,
     };
   }
 
@@ -169,7 +215,7 @@ export const sendEmailOtpService = async (
   name: string = "",
   eventName: string = "BOE2026"
 ) => {
-  const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+  const generatedOtp = newOtpCode();
 
   await Otp.deleteMany({ email, isVerified: false });
 
@@ -219,6 +265,7 @@ export const verifyEmailOtpService = async (email: string, otp: string) => {
   });
 
   if (!record) {
+    if (await countWrongTry({ email })) return { success: false, message: TOO_MANY, msg: TOO_MANY };
     return {
       success: false,
       message: "Invalid or expired OTP. Please try again.",

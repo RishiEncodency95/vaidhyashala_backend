@@ -19,6 +19,7 @@ import locationsRouter from "../modules/locations/locations.routes";
 import systemServicesRouter from "../modules/systemServices/systemServices.routes";
 import chatRouter from "../modules/chat/chat.routes";
 import chatbotRouter from "../modules/chatbot/chatbot.routes";
+import callingRouter from "../modules/calling/calling.routes";
 import { home1AdminRouter, home1PublicRouter } from "../modules/home1/home1.routes";
 import { home2AdminRouter, home2PublicRouter } from "../modules/home2/home2.routes";
 import { pageContentAdminRouter, pageContentPublicRouter } from "../modules/pageContent/pageContent.routes";
@@ -41,6 +42,7 @@ router.get("/health", (req, res) => {
 router.use("/system-services", systemServicesRouter);
 router.use("/", chatRouter);
 router.use("/", chatbotRouter);
+router.use("/", callingRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/activity-logs", activityLogRouter);
 router.use("/api-limits", apiLimitsRouter);

@@ -162,7 +162,7 @@ const sendStaffEmail = async (name: string, subject: string, lines: string[]) =>
   const inbox = `${(process.env.ADMIN_URL || "https://admin.ihwe.in").replace(/\/$/, "")}/chatbot/inbox`;
   try {
     await transporter.sendMail({
-      from: `"${process.env.FROM_NAME || "Bharat Organic Expo"}" <${process.env.FROM_EMAIL || process.env.SMTP_USER}>`,
+      from: `"${process.env.FROM_NAME || "Vaidhyashala"}" <${process.env.FROM_EMAIL || process.env.SMTP_USER}>`,
       to,
       subject,
       html: `<p>Hi ${escapeHtml(name)},</p>${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join("")}<p><a href="${inbox}">Open Inbox &amp; Leads</a></p>`,
