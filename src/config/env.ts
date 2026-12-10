@@ -21,7 +21,7 @@ const envSchema = z.object({
 
   // AI Keys
   OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL: z.string().default("gpt-4o-mini"),
+  OPENAI_MODEL: z.string().default("gpt-5.4-mini"),
   // Saumya's voice (website chat): text-to-speech and speech-to-text. "marin": a calm female voice
   OPENAI_TTS_MODEL: z.string().default("gpt-4o-mini-tts"),
   OPENAI_TTS_VOICE: z.string().default("marin"),
