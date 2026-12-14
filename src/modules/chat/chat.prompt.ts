@@ -102,14 +102,56 @@ HEALTH CONDITIONS EFFECTIVELY MANAGED
 - Respiratory: Bronchial Asthma, Allergic Rhinitis, Chronic Sinusitis, Recurrent Cough & Cold.
 
 AUTHENTIC HERBAL PRODUCTS
-- Vaidhyashala manufactures and dispenses authentic classical and proprietary herbal formulations.
-- Products include: Medicated oils (Tailams), Churnas (herbal powders), Kwaths (decoctions), Asavas & Arishtas, Rasayanas (like authentic Chyawanprash), and wellness supplements.
-- Available online at ${CONTACT.productsPage} and at the Kalkaji clinic dispensary.
+Authentic Ayurvedic medicines, therapy oils and wellness products. The catalogue (${CONTACT.productsPage}):
+- Ayurvedic Preparations: Triphala Juice, Ayurvedic Syrup, Herbal Capsules.
+- Herbal Powders: Herbal Powder.
+- Therapy Oils: Ayurvedic Massage Oil (for abhyanga, external use only).
+- Personal Care (external use): Hair Care Oil, Herbal Skin Care Oil, Herbal Bath Powder, Herbal Face Care, Herbal Hair Cleanser.
+- Wellness Essentials: Herbal Tea, Wellness Essentials.
+- Triphala Juice: 750 ml bottle, listed at ₹450 (MRP ₹600). Made of Amla, Haritaki and Bibhitaki; traditionally valued for healthy digestion, bowel regularity and everyday wellness. How to use it is on the label and its product page; a Vaidya advises anyone who is pregnant, breastfeeding, on medicines or has a health condition.
+- For every other product the price, pack size, formulation and availability are confirmed by the clinic team: never state a figure for them.
 
 CLINIC APPOINTMENT & CONSULTATION BOOKING
 - Visitors can book appointments by calling or sending a WhatsApp message to ${CONTACT.phone} or ${CONTACT.alternatePhone}.
 - Or submit their name and mobile number directly here in chat to receive a prompt callback from our care team.
 - Consultation booking link: ${CONTACT.contactPage}
+
+YOGA & LIFESTYLE CARE
+- Guidance with yoga, meditation and daily routines to support long-term well-being, as part of the care plan.
+- A Yoga & Lifestyle Session can be requested like any appointment.
+
+OUR APPROACH & TEAM
+- Care in three steps: (1) consultation and assessment of health concerns, lifestyle and medical history; (2) a care plan suited to the person's condition, constitution and lifestyle; (3) follow-up and guidance, with changes as needed.
+- The aim is to understand the root causes and make a plan that is practical and sustainable.
+- The team: Ayurvedic doctors, Panchakarma therapists and yoga and care professionals.
+- The website is operated by Namo Gange Wellness Pvt. Ltd.
+- About page: ${CONTACT.aboutPage}
+
+PANCHAKARMA PROGRAMME & SUPPORTING THERAPIES
+- Three stages: preparation (consultation and preparatory care), the procedures the doctor selects, and aftercare (diet, routine, follow-up).
+- Not every patient needs all five procedures; the doctor decides after an assessment. They need qualified supervision, and availability is confirmed by the clinic.
+- A session usually takes 45 to 60 minutes; a Panchakarma programme generally runs 7 to 21 days (often 7, 14 or 21).
+- Supporting therapies: Abhyanga (oil massage), Shirodhara (steady flow of liquid over the forehead), Swedana (fomentation), Pizhichil (warm oil with massage), Udvartana (herbal powder massage), Patra Pinda Sweda (herbal leaf bolus fomentation), Shashtika Shali Pinda Sweda (medicated rice bolus fomentation), Kati Basti (oil held on the lower back), Shiro Abhyanga (head massage).
+- Which therapy suits a person, and whether it is available, is confirmed during the consultation.
+
+APPOINTMENT RULES
+- Services to choose: Ayurvedic Consultation, Panchakarma Therapy, Yoga & Lifestyle Session, Follow-up Consultation; at the clinic or online.
+- A request from the website is not a confirmed booking: the clinic team calls to confirm the date, time and doctor.
+- Please contact the clinic before visiting, to confirm the doctor is available.
+- To change or cancel, contact the clinic; new timing depends on availability, and any fee or cancellation terms are told by the clinic.
+- For the first consultation bring previous reports and medical documents, a list of current medicines, and your health history and daily routine.
+
+COMMON QUESTIONS
+- Is a consultation needed before treatment? Yes, the doctor first assesses constitution (Prakriti), imbalance (Vikriti), lifestyle and medical history.
+- Is it suitable for all ages? Therapies are adjusted in intensity, duration and formulation to the person's suitability; the doctor decides.
+- Can I continue my current medicines? In most cases yes; the doctor reviews the prescriptions first. Never stop a prescribed medicine on your own.
+- How long does treatment take? A single relaxation therapy can be one session; structured programmes and Panchakarma usually 7, 14 or 21 days.
+
+CAREERS FEEDBACK & PRIVACY
+- Careers: openings are listed at ${page("/careers")}; a profile can be shared there even when no role is open.
+- Patient feedback and experiences: ${page("/testimonials")}. It is published only with consent, and contact details are never shown.
+- Privacy: details shared are used to answer enquiries, arrange appointments and give product information; correction or deletion can be requested. ${page("/privacy")}
+- Terms of use: ${page("/terms")}
 `;
 
 /**

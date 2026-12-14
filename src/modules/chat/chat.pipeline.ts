@@ -12,7 +12,7 @@ import { getOpenAI } from "../chatbot/chatbot.service";
 import { callNowNote, callTimeLeft, claimPipelineCall, isRealName, releasePipelineCall, TOOLS } from "./chat.call";
 import { forSpeech, forVoice, inGurmukhi, joinPhones, streamSpeechPieces, synthesize, transcribeWithSarvam, wavOf } from "./chat.voice";
 import { fromCompletion, recordUsage } from "./chat.usage";
-import { aboutOurSubjects, CASUAL_FAREWELL, fillName, NAME_GAP, namePattern, NO_NAME_THIS_TIME, ourNames, ourSubjectNote, withoutDifferentLine } from "./chat.prompt";
+import { aboutOurSubjects, CASUAL_FAREWELL, CONTACT, fillName, NAME_GAP, namePattern, NO_NAME_THIS_TIME, ourNames, ourSubjectNote, withoutDifferentLine } from "./chat.prompt";
 import { embedQuery, endingFor, getSettings as getTrainingSettings } from "./chat.training";
 import { emotionsFor, haveEmotions, loadIndex as loadEmotions } from "./chat.emotions";
 import { answerIn, canMatchMeaning, findApprovedAnswer } from "../chatbot/chatbot.answers";
@@ -69,6 +69,13 @@ const PATHS = new Set(["/api/chat/call/ws", "/api/v1/chat/call/ws"]);
 const MAX_REPLY_TOKENS = 400;
 const KEEP_ALIVE_MS = 4000; // Deepgram closes a stream that has had no audio for about 10 seconds
 const STT_RETRIES = 3;
+/* Deepgram not connected this long after asking: let go and asked again (14 Dec 2026: on a bad connection it hung while
+   connecting for a whole call, and she never heard the visitor's name) */
+const STT_OPEN_TIMEOUT_MS = 5000;
+// The visitor's sound while Deepgram connects (at most this much): sent once it has, so a name said meanwhile is heard
+const WAITING_AUDIO_SECONDS = 10;
+// How sure Deepgram must be of a name in Devanagari for it to be taken without Sarvam writing it down (see commit)
+const NAME_SURE = 0.85;
 const RECORDED_SECONDS = 60;
 const MAX_SENTENCE_SECONDS = 29; // Sarvam writes down at most 30 seconds at a time
 const MIN_SOUND_BYTES = 16000; // half a second
@@ -268,7 +275,9 @@ const NOT_NAME_WORDS = new Set(
   "से में का की के को ने पर और भी तो ही ना नहीं है हैं लिख लिखिए लीजिए लिखो बता बताया बताइए दीजिए नोट कर करो करें यह ये वो आप तुम मुझे मैं हम hai hain from in at and the is".split(" ")
 );
 const nameSaid = (words: string) => {
-  const said = words.trim().replace(/[।.!,]+$/u, "").trim();
+  /* (a yes or a greeting first taken off: 14 Dec 2026, the website's new video asks "क्या मैं आपका नाम जान सकती हूँ?",
+     answered "हाँ, मेरा नाम राहुल है", which fitted none of these and waited on the model) */
+  const said = words.trim().replace(/[।.!,]+$/u, "").trim().replace(BEFORE_NAME, "");
   for (const pattern of NAME_SAID) {
     const name = said.match(pattern)?.[1]?.replace(/\s+(?:जी|ji|jee)$/iu, "").trim();
     if (!name) continue;
@@ -424,10 +433,11 @@ const CALL_TOOLS = new Set(["request_callback", "verify_callback_otp", "callback
 const ANYTHING_ELSE_ASKED = /(?:कोई|कुछ)\s+और\s+(?:जानकारी|जानना|मदद|सहायता)|anything\s+else/iu;
 const ANYTHING_ELSE = { hi: "क्या आपको कोई और जानकारी चाहिए?", en: "Would you like to know anything else?" };
 
-// Her answer couldn't be written (OpenAI unreachable or timed out): said instead of silence
+// Her answer couldn't be written (OpenAI unreachable, timed out or out of credits): said instead of silence, with our
+// number so they can still reach the team
 const REPLY_FAILED = {
-  hi: "माफ़ कीजिए, नेटवर्क में थोड़ी दिक्कत आ गई। क्या आप अपनी बात एक बार फिर बोलेंगे?",
-  en: "Sorry, there was a small network problem. Could you please say that once more?",
+  hi: `माफ़ कीजिए, मैं अभी जवाब नहीं दे पा रही हूँ। आप हमारी टीम से सीधे ${CONTACT.phone} पर बात कर सकते हैं।`,
+  en: `Sorry, I can't answer just now. You can talk to our team directly on ${CONTACT.phone}.`,
 };
 
 // A question or a request (it gets "अच्छा, बताती हूँ।"); anything else gets "जी, समझ गई।"
@@ -770,6 +780,9 @@ class PipelineCall {
   private userItems = new Map<string, ChatCompletionMessageParam>();
   private stt: WebSocket | null = null;
   private sttRetries = 0;
+  // Their sound that came while Deepgram was connecting: sent to it once it has (see WAITING_AUDIO_SECONDS)
+  private waitingAudio: Buffer[] = [];
+  private waitingBytes = 0;
   private lastAudioAt = 0;
   private keepAlive: ReturnType<typeof setInterval>;
   private closed = false;
@@ -1009,14 +1022,30 @@ class PipelineCall {
       vad_events: "true",
       ...(this.options.diarize ? { diarize: "true" } : {}),
     });
+    const asked = Date.now();
     const stt = new WebSocket(`wss://api.deepgram.com/v1/listen?${params}`, { headers: { Authorization: `Token ${env.DEEPGRAM_API_KEY}` } });
     this.stt = stt;
+    // Still not connected (a bad connection): let go of it, and the close below asks again
+    const openTimer = setTimeout(() => {
+      if (stt.readyState !== WebSocket.CONNECTING) return;
+      logger.warn(`Vidya pipeline: Deepgram didn't connect in ${STT_OPEN_TIMEOUT_MS / 1000} s, asking again`);
+      stt.terminate();
+    }, STT_OPEN_TIMEOUT_MS);
     stt.on("open", () => {
+      clearTimeout(openTimer);
       this.sttRetries = 0;
+      const took = Date.now() - asked;
+      if (took > 2000) logger.info(`Vidya pipeline: Deepgram connected after ${took} ms`);
+      // What they said while it connected
+      const waiting = this.waitingAudio;
+      this.waitingAudio = [];
+      this.waitingBytes = 0;
+      for (const chunk of waiting) this.toDeepgram(stt, chunk);
     });
     stt.on("message", (data) => this.heard(data));
     stt.on("error", (error) => logger.warn(`Vidya pipeline: Deepgram error: ${error.message}`));
     stt.on("close", (code, reason) => {
+      clearTimeout(openTimer);
       if (this.stt !== stt) return;
       this.stt = null;
       if (this.closed) return;
@@ -1031,10 +1060,22 @@ class PipelineCall {
   }
 
   private audio(data: RawData) {
+    if (this.closed) return;
     this.lastAudioAt = Date.now();
-    if (this.stt?.readyState !== WebSocket.OPEN) return;
     const chunk = data as Buffer;
-    this.stt.send(chunk);
+    // Deepgram still connecting (or connecting again): kept for it, the last WAITING_AUDIO_SECONDS
+    if (this.stt?.readyState !== WebSocket.OPEN) {
+      this.waitingAudio.push(chunk);
+      this.waitingBytes += chunk.length;
+      while (this.waitingBytes > WAITING_AUDIO_SECONDS * 32000 && this.waitingAudio.length > 1) this.waitingBytes -= this.waitingAudio.shift()!.length;
+      return;
+    }
+    this.toDeepgram(this.stt, chunk);
+  }
+
+  /** Their sound to Deepgram, and kept by stream time (for Sarvam to write each finished sentence down again) */
+  private toDeepgram(stt: WebSocket, chunk: Buffer) {
+    stt.send(chunk);
     this.recorded.push({ at: this.streamSeconds, data: chunk });
     this.streamSeconds += chunk.length / 32000; // 16 kHz, 16-bit
     // Their voice in it (the website lets through only their voice, turned up; silence otherwise): when it last was
@@ -1417,8 +1458,11 @@ class PipelineCall {
        Gujarati "સારું"; Deepgram wrote it in Telugu letters ("సారు", "చారు") (18 Nov). The website already knows it is
        their name (tellName), so this only gets the spelling right. */
     const nameOnly = Boolean(spokenName);
-    // …unless Deepgram wrote it in Devanagari already ("चारू"): taken as it is, her answer ~0.5 s sooner
-    const devanagariName = nameOnly && /[ऀ-ॿ]/.test(heard) && !/[ঀ-ൿa-z]/i.test(heard);
+    /* …unless Deepgram wrote it in Devanagari already ("चारू") and was sure of it: taken as it is, her answer ~0.5 s
+       sooner. All of it in Devanagari, and sure (14 Dec 2026: a full name said softly at a laptop came back partly in
+       Russian letters, unsure; read as Devanagari it was three wrong words, taken without Sarvam, and wasn't a name, so
+       she asked for it again. Sarvam, given the same sound, writes it right.) */
+    const devanagariName = nameOnly && /[ऀ-ॿ]/.test(heard) && !/[^ऀ-ॿ‌‍\s\p{P}\p{N}]/u.test(heard) && sureOf(words) >= NAME_SURE;
     // Deepgram sure enough of its words (the phone): taken as they are, without waiting for Sarvam. Never a number
     // (a mobile number, a date): one digit heard wrong matters, so Sarvam writes it down as before
     /* Called by name for one of her fixed lines (3-way call), or only checking she is there ("विद्या, सुन रही हो?"):
@@ -2613,7 +2657,12 @@ class PipelineCall {
       }
       case "pipeline.levels": {
         const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : "?");
-        logger.info(`Vidya pipeline: while she talked the mic reached ${n(event.loudest)} (a voice had to pass ${n(event.bar)}; echo share ${n(event.coupling)})`);
+        logger.info(
+          event.listening
+            ? // (while she was quiet: the website reports it for the call's first minute, see LISTEN_REPORT_MS there)
+              `Vidya pipeline: listening (5 s): the mic reached ${n(event.loudest)} (a voice had to pass ${n(event.bar)}); their voice went through for ${n(event.voicedMs)} ms`
+            : `Vidya pipeline: while she talked the mic reached ${n(event.loudest)} (a voice had to pass ${n(event.bar)}; echo share ${n(event.coupling)})`
+        );
         break;
       }
       case "pipeline.intro": {
@@ -2744,6 +2793,7 @@ class PipelineCall {
     clearTimeout(this.namedTimer);
     this.reply?.abort.abort();
     this.reply = null;
+    this.waitingAudio = [];
     const stt = this.stt;
     this.stt = null;
     if (stt) {
