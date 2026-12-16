@@ -63,6 +63,17 @@ export const importDefaultProducts = asyncHandler(async (_req: Request, res: Res
   res.status(200).json(ApiResponse.ok("Website products imported", data));
 });
 
+/** The website's built-in products not in the admin's list yet (the website shows them as they are) */
+export const listMissingDefaultProducts = asyncHandler(async (_req: Request, res: Response) => {
+  res.status(200).json(ApiResponse.ok("Website products", await service.listMissingDefaultProducts()));
+});
+/** Saves one of those into the admin's list, with the admin's edits */
+export const saveDefaultProduct = asyncHandler(async (req: Request, res: Response) => {
+  const data = await service.saveDefaultProduct(String(req.params.slug), req.body);
+  revalidateWebsite();
+  res.status(201).json(ApiResponse.created("Product saved", data));
+});
+
 // Admin: enquiries
 export const listEnquiries = asyncHandler(async (req: Request, res: Response) => {
   const data = await service.listEnquiries({

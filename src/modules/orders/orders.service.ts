@@ -5,7 +5,7 @@ import { ApiError } from "../../utils/ApiError";
 import { env } from "../../config/env";
 import { sendOrderEmails } from "../../services/orderEmail.service";
 import { applyCoupon } from "./coupons";
-import { defaultProducts } from "../products/products.defaults";
+import { defaultProductFor } from "../products/productKey";
 
 interface CreateOrderInput {
   customer: { name: string; mobile: string; email?: string };
@@ -28,11 +28,8 @@ const keys = () => {
 
 const orderNumber = () => `VDS-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 
-/** The website catalogue's copy of a product (by slug or title): its price applies where the admin left the price at 0 */
-const catalogueCopy = (p: { slug?: string; title: string }) => {
-  const title = p.title.trim().toLowerCase();
-  return defaultProducts.find((d) => (p.slug && d.slug === p.slug) || d.title.toLowerCase() === title);
-};
+/** The website catalogue's copy of a product (by slug or name, as the website matches it): its price applies where the admin left the price at 0 */
+const catalogueCopy = defaultProductFor;
 
 /** The cart priced from the database (never from the browser) */
 const priceCart = async (lines: { id: string; qty: number }[]) => {

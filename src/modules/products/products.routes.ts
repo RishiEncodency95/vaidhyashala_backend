@@ -10,6 +10,7 @@ import {
   createProductSchema,
   updateProductSchema,
   idParamSchema,
+  saveDefaultProductSchema,
   createEnquirySchema,
   updateEnquirySchema,
 } from "./products.schema";
@@ -34,6 +35,8 @@ productsAdminRouter.patch("/enquiries/:id", canReplyEnquiries, validateRequest(u
 productsAdminRouter.delete("/enquiries/:id", canReplyEnquiries, validateRequest(idParamSchema), controller.deleteEnquiry);
 
 productsAdminRouter.post("/import-defaults", canEdit, controller.importDefaultProducts);
+productsAdminRouter.get("/website-defaults", canView, controller.listMissingDefaultProducts);
+productsAdminRouter.post("/website-defaults/:slug", canEdit, validateRequest(saveDefaultProductSchema), controller.saveDefaultProduct);
 
 productsAdminRouter.get("/", canView, controller.listProducts);
 productsAdminRouter.get("/:id", canView, validateRequest(idParamSchema), controller.getProduct);

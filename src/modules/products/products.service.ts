@@ -6,6 +6,7 @@ import { ApiError } from "../../utils/ApiError";
 import { slugify } from "../home1/home1.service";
 import { CategoryInput, ProductInput } from "./products.schema";
 import { defaultProductCategories, defaultProducts } from "./products.defaults";
+import { keysOf } from "./productKey";
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -109,7 +110,24 @@ export const listProducts = async (query: ListProductsQuery, publicView = false)
   const total = await Product.countDocuments(filter);
   let cursor = Product.find(filter).sort({ order: 1, createdAt: -1 }).populate("category", "name slug isActive");
   if (limit > 0) cursor = cursor.skip((page - 1) * limit).limit(limit);
-  return { items: await cursor.lean(), total, page, limit, totalPages: limit > 0 ? Math.ceil(total / limit) : 1 };
+  const result = { items: await cursor.lean(), total, page, limit, totalPages: limit > 0 ? Math.ceil(total / limit) : 1 };
+  return publicView ? { ...result, hidden: await hiddenFromWebsite() } : result;
+};
+
+/**
+ * What the admin has hidden, as match keys (productKey), not names: products turned off or in a hidden category, and the
+ * hidden categories. The website shows its own copy of a product missing from the admin's list, so it needs these to
+ * leave the hidden ones out.
+ */
+const hiddenFromWebsite = async () => {
+  const hiddenCategories = await ProductCategory.find({ isActive: false }).select("name slug").lean();
+  const products = await Product.find({ $or: [{ isActive: false }, { category: { $in: hiddenCategories.map((c) => c._id) } }] })
+    .select("slug title")
+    .lean();
+  return {
+    products: Array.from(new Set(products.flatMap(keysOf))),
+    categories: Array.from(new Set(hiddenCategories.flatMap((c) => keysOf({ slug: c.slug, title: c.name })))),
+  };
 };
 
 export const getProduct = async (id: string) => {
@@ -225,12 +243,49 @@ export const seedProducts = async ({ reset = false } = {}) => {
     }
     idBySlug.set(category.slug, doc._id as Types.ObjectId);
   }
-  for (const { category, ...product } of defaultProducts) {
-    // Already listed under its slug, or added by hand under another slug with the same name: keep that one
-    const sameTitle = new RegExp(`^\\s*${escapeRegex(product.title.trim())}\\s*$`, "i");
-    if (await Product.exists({ $or: [{ slug: product.slug }, { title: sameTitle }] })) continue;
+  for (const { category, ...product } of await missingDefaultProducts()) {
     await Product.create({ ...product, category: idBySlug.get(category) });
     summary.productsCreated++;
   }
   return summary;
+};
+
+// ─── The website's own products ──────────────────────────────────────────────
+
+/**
+ * The website's built-in products that are not in the admin's list (matched by slug or name, so one added by hand
+ * as "Vaidyashala Noni Juice" counts as "noni-juice"). The website shows these as they are until one is saved here.
+ */
+export const missingDefaultProducts = async () => {
+  const existing = await Product.find().select("slug title").lean();
+  const taken = new Set(existing.flatMap(keysOf));
+  return defaultProducts.filter((d) => !keysOf(d).some((k) => taken.has(k)));
+};
+
+/** The missing built-in products for the admin's list, with their category's name */
+export const listMissingDefaultProducts = async () => {
+  const names = new Map(defaultProductCategories.map((c) => [c.slug, c.name]));
+  return (await missingDefaultProducts()).map((d) => ({ ...d, categoryName: names.get(d.category) ?? d.category }));
+};
+
+/**
+ * Saves one of the website's built-in products into the admin's list, with the admin's edits.
+ * `category` is a category id, or the slug of a built-in category, which is added when it is not in the list yet.
+ */
+export const saveDefaultProduct = async (defaultSlug: string, input: ProductInput) => {
+  const original = defaultProducts.find((d) => d.slug === defaultSlug);
+  if (!original) throw ApiError.notFound("This website product was not found.");
+  if (!(await missingDefaultProducts()).some((d) => d.slug === defaultSlug)) {
+    throw ApiError.badRequest("This product is already in the list. Please reload the page.");
+  }
+  let categoryId = input.category;
+  if (!Types.ObjectId.isValid(categoryId)) {
+    const builtIn = defaultProductCategories.find((c) => c.slug === categoryId);
+    if (!builtIn) throw ApiError.badRequest("The selected category does not exist.");
+    const existing = await ProductCategory.findOne({ slug: builtIn.slug });
+    categoryId = String(
+      existing?._id ?? (await ProductCategory.create({ ...builtIn, order: (await ProductCategory.countDocuments()) + 1 }))._id,
+    );
+  }
+  return createProduct({ ...input, slug: input.slug || original.slug, category: categoryId });
 };

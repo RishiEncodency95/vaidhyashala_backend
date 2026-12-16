@@ -59,6 +59,12 @@ export const updateProductSchema = z.object({ params: z.object({ id: objectId })
 
 export const idParamSchema = z.object({ params: z.object({ id: objectId }) });
 
+/** One of the website's built-in products saved from the admin: the category may be a built-in category's slug */
+export const saveDefaultProductSchema = z.object({
+  params: z.object({ slug }),
+  body: productBody.extend({ category: z.union([objectId, slug]) }).strict(),
+});
+
 const mobile = z.string().trim().regex(/^[+\d][\d\s-]{6,18}$/, "Please enter a valid mobile number");
 
 export const createEnquirySchema = z.object({
