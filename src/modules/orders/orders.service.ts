@@ -5,6 +5,7 @@ import { ApiError } from "../../utils/ApiError";
 import { env } from "../../config/env";
 import { sendOrderEmails } from "../../services/orderEmail.service";
 import { applyCoupon } from "./coupons";
+import { defaultProducts } from "../products/products.defaults";
 
 interface CreateOrderInput {
   customer: { name: string; mobile: string; email?: string };
@@ -27,6 +28,12 @@ const keys = () => {
 
 const orderNumber = () => `VDS-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 
+/** The website catalogue's copy of a product (by slug or title): its price applies where the admin left the price at 0 */
+const catalogueCopy = (p: { slug?: string; title: string }) => {
+  const title = p.title.trim().toLowerCase();
+  return defaultProducts.find((d) => (p.slug && d.slug === p.slug) || d.title.toLowerCase() === title);
+};
+
 /** The cart priced from the database (never from the browser) */
 const priceCart = async (lines: { id: string; qty: number }[]) => {
   // Same product twice in the list -> one line
@@ -37,13 +44,17 @@ const priceCart = async (lines: { id: string; qty: number }[]) => {
   if (products.length !== qtyById.size) throw ApiError.badRequest("Some products in your cart are no longer available.");
 
   const items = products.map((p) => {
-    if (!(p.price > 0)) throw ApiError.badRequest(`"${p.title}" cannot be ordered online yet. Please enquire.`);
+    // The admin's price when set, otherwise the catalogue's (the herbal juices: ₹699), as the website shows it
+    const copy = catalogueCopy(p);
+    const price = p.price > 0 ? p.price : (copy?.price ?? 0);
+    const mrp = p.mrp > 0 ? p.mrp : (copy?.mrp ?? 0);
+    if (!(price > 0)) throw ApiError.badRequest(`"${p.title}" cannot be ordered online yet. Please enquire.`);
     return {
       product: p._id,
       title: p.title,
       image: p.image || "",
-      price: p.price,
-      mrp: p.mrp > p.price ? p.mrp : p.price,
+      price,
+      mrp: mrp > price ? mrp : price,
       qty: qtyById.get(String(p._id)) as number,
     };
   });

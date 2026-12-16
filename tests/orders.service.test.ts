@@ -60,6 +60,7 @@ import { createOrder, handleWebhook, quoteCoupon, verifyPayment } from "../src/m
 
 const P1 = "6ad1afbd55cbafe58ac0a94f";
 const P2 = "6ad1afbd55cbafe58ac0a950";
+const P3 = "6ad1afbd55cbafe58ac0a951";
 const customer = { name: "Asha", mobile: "9999999999", email: "asha@example.com" };
 const address = { line1: "12 MG Road", city: "Delhi", state: "Delhi", pincode: "110019" };
 const sign = (orderId: string, paymentId: string, secret = "secret123") =>
@@ -111,9 +112,26 @@ describe("createOrder", () => {
   });
 
   it("refuses a product without a price", async () => {
-    h.products[0].price = 0;
-    await expect(createOrder({ customer, address, items: [{ id: P1, qty: 1 }] })).rejects.toThrow(/cannot be ordered online/);
+    h.products[1].price = 0; // Herbal Tea: not in the website catalogue, so nothing to fall back to
+    await expect(createOrder({ customer, address, items: [{ id: P2, qty: 1 }] })).rejects.toThrow(/cannot be ordered online/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("charges the catalogue's ₹699 for a herbal juice the admin left without a price", async () => {
+    h.products.push({ _id: P3, slug: "noni-juice", title: "Noni Juice", image: "c.webp", price: 0, mrp: 0, isActive: true });
+    const res = await createOrder({ customer, address, items: [{ id: P3, qty: 2 }] });
+    expect(res.total).toBe(1398);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).amount).toBe(139800);
+    const saved = h.orders.get(res.orderId)! as { items: { price: number; mrp: number }[]; discount: number };
+    expect(saved.items[0]).toMatchObject({ price: 699, mrp: 699 });
+    expect(saved.discount).toBe(0);
+  });
+
+  it("keeps the admin's price over the catalogue's", async () => {
+    h.products.push({ _id: P3, slug: "noni-juice", title: "Noni Juice", image: "c.webp", price: 599, mrp: 0, isActive: true });
+    const res = await createOrder({ customer, address, items: [{ id: P3, qty: 1 }] });
+    expect(res.total).toBe(599);
+    expect(h.orders.get(res.orderId)!.discount).toBe(100); // against the label M.R.P., ₹699
   });
 
   it("refuses a hidden or missing product", async () => {

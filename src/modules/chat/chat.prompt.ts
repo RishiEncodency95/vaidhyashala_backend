@@ -108,7 +108,7 @@ Authentic Ayurvedic medicines, therapy oils and wellness products. The catalogue
 - Therapy Oils: Ayurvedic Massage Oil (for abhyanga, external use only).
 - Personal Care (external use): Hair Care Oil, Herbal Skin Care Oil, Herbal Bath Powder, Herbal Face Care, Herbal Hair Cleanser.
 - Wellness Essentials: Herbal Tea, Wellness Essentials.
-- Triphala Juice: 750 ml bottle, listed at ₹450 (MRP ₹600). Made of Amla, Haritaki and Bibhitaki; traditionally valued for healthy digestion, bowel regularity and everyday wellness. How to use it is on the label and its product page; a Vaidya advises anyone who is pregnant, breastfeeding, on medicines or has a health condition.
+- Triphala Juice: 750 ml bottle, listed at ₹699. Made of Amla, Haritaki and Bibhitaki; traditionally valued for healthy digestion, bowel regularity and everyday wellness. How to use it is on the label and its product page; a Vaidya advises anyone who is pregnant, breastfeeding, on medicines or has a health condition.
 - For every other product the price, pack size, formulation and availability are confirmed by the clinic team: never state a figure for them.
 
 CLINIC APPOINTMENT & CONSULTATION BOOKING
