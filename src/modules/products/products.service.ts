@@ -226,7 +226,9 @@ export const seedProducts = async ({ reset = false } = {}) => {
     idBySlug.set(category.slug, doc._id as Types.ObjectId);
   }
   for (const { category, ...product } of defaultProducts) {
-    if (await Product.exists({ slug: product.slug })) continue;
+    // Already listed under its slug, or added by hand under another slug with the same name: keep that one
+    const sameTitle = new RegExp(`^\\s*${escapeRegex(product.title.trim())}\\s*$`, "i");
+    if (await Product.exists({ $or: [{ slug: product.slug }, { title: sameTitle }] })) continue;
     await Product.create({ ...product, category: idBySlug.get(category) });
     summary.productsCreated++;
   }

@@ -2,7 +2,7 @@
  * The website's product catalogue: the Vaidyashala range (same list as the website's
  * vaidhyashala_frontend/src/lib/builtinProducts.ts, which shows it until products are added here).
  * `category` is the category slug. Images are the website's own copies (frontend /public/product/vaidyashala_range).
- * Admin → Products → "Import website products" adds the ones missing from the database (matched by slug).
+ * Admin → Products → "Import website products" adds the ones missing from the database (matched by slug or name).
  */
 
 export const defaultProductCategories = [
@@ -655,10 +655,10 @@ export const defaultProducts = [
     "productInfo": "Product: Vaidyashala Triphala Juice\nNet Quantity: 750 ml\nServing Size: 25 ml (2 Tbsp)\nServings per Container: 30\n\nIngredients as printed on the label:\n• Amla (Emblica officinalis)\n• Haritaki (Terminalia chebula)\n• Bibhitaki (Terminalia bellirica)\n\nApproximate nutrition per serving (25 ml), as printed on the label:\nEnergy: 1.8 kcal\nProtein: 0.05 g\nTotal Fat: 0.00 g\nCarbohydrate: 0.40 g\nTotal Sugars: 0.00 g\nTotal Solid: 0.60 g\n\nLabel declarations:\n• No Added Sugar\n• No Artificial Flavours\n• No Added Colours\n• No Preservatives",
     "directions": "Shake well before use.\nTake 20–30 ml (2–3 tablespoons) of juice twice daily, or as directed by a healthcare professional.\n\nStore in a cool and dry place, away from direct sunlight. Keep the bottle tightly closed after use. Once opened, follow the storage and consumption instructions on the product label.\n\nIf you are pregnant, breastfeeding, taking medication or managing a health condition, seek advice from a qualified healthcare professional before use. Do not exceed the recommended serving. This product is not a substitute for prescribed medication or medical care.",
     "usageNotes": "Use as directed on the product label or as advised by a qualified healthcare professional. Maintain a balanced diet and healthy lifestyle. Not intended to replace prescribed medical care.",
-    "image": "",
+    "image": "/product/vaidyashala_range/triphala-juice-1.webp",
     "imageAlt": "Vaidyashala Triphala Juice 750 ml made with Amla, Haritaki and Bibhitaki.",
-    "galleryImage1": "",
-    "galleryImage2": "",
+    "galleryImage1": "/product/vaidyashala_range/triphala-juice-2.webp",
+    "galleryImage2": "/product/vaidyashala_range/triphala-juice-3.webp",
     "galleryImage3": "",
     "howToStep1": "Shake well\nbefore use",
     "howToStep2": "Take 20–30 ml\n(2–3 tablespoons)",
