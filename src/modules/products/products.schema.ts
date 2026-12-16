@@ -50,6 +50,11 @@ const productBody = z.object({
   shelfLife: text(120).optional(),
   batchExpiry: text(160).optional(),
   countryOfOrigin: text(120).optional(),
+  benefits: text(1500).optional(),
+  rating: z.number().min(0).max(5).optional(),
+  reviewCount: z.number().int().min(0).max(100000000).optional(),
+  happyCustomers: text(60).optional(),
+  aboutImage: text(1000).optional(),
   isActive: z.boolean().optional(),
   order: z.number().int().min(0).optional(),
 });

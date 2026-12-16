@@ -42,6 +42,15 @@ export interface IProduct extends Document {
   shelfLife: string;
   batchExpiry: string;
   countryOfOrigin: string;
+  /** Benefits, one per line: the first three are the badges under the title, all of them the Benefits tab (empty = from the product's text) */
+  benefits: string;
+  /** Star rating out of 5 and number of reviews, shown under the title (0 = hidden) */
+  rating: number;
+  reviewCount: number;
+  /** e.g. "10,000+", shown next to the rating */
+  happyCustomers: string;
+  /** Picture beside the "About" text */
+  aboutImage: string;
   isActive: boolean;
   order: number;
   createdAt: Date;
@@ -82,6 +91,11 @@ const productSchema = new Schema<IProduct>(
     shelfLife: str,
     batchExpiry: str,
     countryOfOrigin: { type: String, trim: true, default: "India" },
+    benefits: str,
+    rating: { type: Number, default: 0, min: 0, max: 5 },
+    reviewCount: { type: Number, default: 0, min: 0 },
+    happyCustomers: str,
+    aboutImage: str,
     isActive: { type: Boolean, default: true, index: true },
     order: { type: Number, default: 0 },
   },
