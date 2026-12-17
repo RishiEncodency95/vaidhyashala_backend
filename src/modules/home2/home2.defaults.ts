@@ -109,16 +109,13 @@ export const defaultHome2Sections = {
     eyebrow: "Explore Care by Concern",
     heading: "Find support for what matters to you.",
     description: "Explore our approach to common health concerns with Ayurvedic care and lifestyle guidance.",
-    // The website currently shows these concerns as one illustration
-    image: "/treatment/t1.webp",
-    imageAlt: "Explore our approach to common health concerns with Ayurvedic care and lifestyle guidance",
     items: [
-      { label: "Digestive Health", iconImage: "", link: "/treatments" },
-      { label: "Joint & Mobility", iconImage: "", link: "/treatments" },
-      { label: "Skin & Hair", iconImage: "", link: "/treatments" },
-      { label: "Women's Health", iconImage: "", link: "/treatments" },
-      { label: "Respiratory Concerns", iconImage: "", link: "/treatments" },
-      { label: "Stress & Sleep", iconImage: "", link: "/treatments" },
+      { label: "Digestive Health", iconImage: "", link: "" },
+      { label: "Joint & Mobility", iconImage: "", link: "" },
+      { label: "Skin & Hair", iconImage: "", link: "" },
+      { label: "Women's Health", iconImage: "", link: "" },
+      { label: "Respiratory Concerns", iconImage: "", link: "" },
+      { label: "Stress & Sleep", iconImage: "", link: "" },
     ],
   },
   products: {

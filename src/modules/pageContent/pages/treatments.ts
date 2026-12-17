@@ -1,15 +1,49 @@
-import { PageContentDefinition, list, required, section, text } from "../pageContent.types";
+import { z } from "zod";
+import { PageContentDefinition, iconDimension, list, required, section, text } from "../pageContent.types";
+
+const DEFAULT_ICON_SIZE = 24;
+const concernIcon = z.enum(["digestive", "joint", "skin-hair", "womens-health", "respiratory", "stress-sleep", "leaf"]);
+
+const defaultConcernItems = [
+  ["Digestive Health", "digestive"],
+  ["Joint & Mobility", "joint"],
+  ["Skin & Hair", "skin-hair"],
+  ["Women's Health", "womens-health"],
+  ["Respiratory Concerns", "respiratory"],
+  ["Stress & Sleep", "stress-sleep"],
+].map(([label, icon]) => ({ label, icon, iconImage: "", iconWidth: DEFAULT_ICON_SIZE, iconHeight: DEFAULT_ICON_SIZE, link: "" }));
 
 /**
  * Treatments — website "/treatments" (vds_frontend/src/app/treatments, components/treatments/*).
- * Defaults are the website's content. The closing CTA is the treatments one from the design
- * (components/treatments/TreatmentsCTA); the six concerns are the design's names, which the
- * website currently shows as one illustration.
+ * Defaults are the website's content. Bundled concern icons live in the website's /public.
  */
 export const treatmentsPage: PageContentDefinition = {
   key: "treatments",
   title: "Treatments",
   path: "/treatments",
+
+  resolveSections(sections, forWebsite) {
+    const concerns = sections.healthConcerns as { items?: Record<string, unknown>[] };
+    return {
+      ...sections,
+      healthConcerns: {
+        ...concerns,
+        items: (concerns.items ?? defaultConcernItems).map((item) => {
+          const label = typeof item.label === "string" ? item.label.toLowerCase().replace(/’/g, "'") : "";
+          const defaultIcon = defaultConcernItems.find(({ label: name }) => name.toLowerCase() === label)?.icon ?? "leaf";
+          const icon = concernIcon.safeParse(item.icon).data ?? defaultIcon;
+          const uploadedImage = typeof item.iconImage === "string" ? item.iconImage.trim() : "";
+          return {
+            ...item,
+            icon,
+            iconImage: uploadedImage || (forWebsite ? `/treatment/concerns/${icon}.webp` : ""),
+            iconWidth: iconDimension.safeParse(item.iconWidth).data ?? DEFAULT_ICON_SIZE,
+            iconHeight: iconDimension.safeParse(item.iconHeight).data ?? DEFAULT_ICON_SIZE,
+          };
+        }),
+      },
+    };
+  },
 
   sections: {
     hero: section({
@@ -46,9 +80,16 @@ export const treatmentsPage: PageContentDefinition = {
       eyebrow: text(120),
       heading: text(200),
       description: text(500),
-      image: text(1000),
-      imageAlt: text(300),
-      items: list({ label: required(80, "Every concern needs a name."), iconImage: text(1000), link: text(300) }, 20),
+      image: text(1000).optional(),
+      imageAlt: text(300).optional(),
+      items: list({
+        label: required(80, "Every concern needs a name."),
+        icon: concernIcon.optional(),
+        iconImage: text(1000),
+        iconWidth: iconDimension.optional(),
+        iconHeight: iconDimension.optional(),
+        link: text(300),
+      }, 20),
     }),
     approach: section({
       eyebrow: text(120),
@@ -155,16 +196,7 @@ export const treatmentsPage: PageContentDefinition = {
       eyebrow: "Explore by Health Concern",
       heading: "Start with your health concern.",
       description: "Discuss your concerns with our doctor to understand suitable care options.",
-      image: "/treatment/t1.webp",
-      imageAlt: "Explore our approach to common health concerns with Ayurvedic care and lifestyle guidance",
-      items: [
-        { label: "Digestive Health", iconImage: "", link: "" },
-        { label: "Joint & Mobility", iconImage: "", link: "" },
-        { label: "Skin & Hair", iconImage: "", link: "" },
-        { label: "Women's Health", iconImage: "", link: "" },
-        { label: "Respiratory Concerns", iconImage: "", link: "" },
-        { label: "Stress & Sleep", iconImage: "", link: "" },
-      ],
+      items: defaultConcernItems,
     },
     approach: {
       isActive: true,

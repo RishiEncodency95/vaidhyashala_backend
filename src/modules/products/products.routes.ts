@@ -11,7 +11,6 @@ import {
   updateProductSchema,
   idParamSchema,
   saveDefaultProductSchema,
-  createEnquirySchema,
   updateEnquirySchema,
 } from "./products.schema";
 
@@ -49,5 +48,5 @@ export const productsPublicRouter = Router();
 
 productsPublicRouter.get("/", controller.getPublicProducts);
 productsPublicRouter.get("/categories", controller.getPublicCategories);
-productsPublicRouter.post("/enquiries", enquiryLimiter, validateRequest(createEnquirySchema), controller.createEnquiry);
+productsPublicRouter.post("/enquiries", enquiryLimiter, controller.createEnquiry);
 productsPublicRouter.get("/:slug", controller.getPublicProduct);

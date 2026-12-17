@@ -4,7 +4,7 @@ import { ProductCategory } from "../../models/products/ProductCategory.model";
 import { ProductEnquiry, ProductEnquiryStatus } from "../../models/products/ProductEnquiry.model";
 import { ApiError } from "../../utils/ApiError";
 import { slugify } from "../home1/home1.service";
-import { CategoryInput, ProductInput } from "./products.schema";
+import { createEnquirySchema, type CategoryInput, type ProductInput } from "./products.schema";
 import { defaultProductCategories, defaultProducts } from "./products.defaults";
 import { keysOf } from "./productKey";
 
@@ -179,18 +179,14 @@ export const deleteProduct = async (id: string) => {
 // ─── Enquiries ───────────────────────────────────────────────────────────────
 
 export const createEnquiry = async (
-  input: {
-    name: string;
-    mobile: string;
-    email?: string;
-    productName: string;
-    productId?: string;
-    enquiryType?: string;
-    message?: string;
-    source?: "page-form" | "product-modal";
-  },
+  body: unknown,
   ip?: string,
 ) => {
+  const parsed = createEnquirySchema.shape.body.safeParse(body);
+  if (!parsed.success) {
+    throw ApiError.badRequest("Validation failed", parsed.error.issues.map(({ path, message }) => `${path.join(".") || "body"}: ${message}`));
+  }
+  const input = parsed.data;
   const { productId, ...rest } = input;
   if (productId && !(await Product.exists({ _id: productId, isActive: true }))) {
     throw ApiError.badRequest("This product is not available.");

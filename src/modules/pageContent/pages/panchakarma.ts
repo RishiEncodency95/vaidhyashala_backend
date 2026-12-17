@@ -1,15 +1,112 @@
-import { PageContentDefinition, list, required, section, text } from "../pageContent.types";
+import { z } from "zod";
+import { PageContentDefinition, iconDimension, list, pixelDimension, required, section, text } from "../pageContent.types";
+
+const DEFAULT_ICON_SIZE = 32;
+const PROCEDURE_ICON_SIZE = 64;
+const DEFAULT_PHOTO_WIDTH = 640;
+const DEFAULT_PHOTO_HEIGHT = 320;
+const photoDimension = pixelDimension(4096);
+const stepIcon = z.enum(["preparation", "procedures", "aftercare", "leaf"]);
+const procedureIcon = z.enum(["stomach", "intestines", "colon", "nose", "droplet", "leaf"]);
+
+const defaultSteps = [
+  {
+    number: "01",
+    title: "Preparation",
+    description: "Consultation and preparatory care.",
+    icon: "preparation",
+    image: "/about/i2.webp",
+    imageAlt: "Ayurvedic doctor meeting with a patient before treatment",
+  },
+  {
+    number: "02",
+    title: "Selected procedures",
+    description: "As advised by the doctor.",
+    icon: "procedures",
+    image: "/panchakarma/02_Shirodhara.webp",
+    imageAlt: "A practitioner administering Shirodhara",
+  },
+  {
+    number: "03",
+    title: "Aftercare",
+    description: "Diet, routine and follow-up guidance.",
+    icon: "aftercare",
+    image: "/a2.webp",
+    imageAlt: "Ayurvedic practitioner discussing follow-up care with a patient",
+  },
+].map((step) => ({
+  ...step,
+  iconImage: "",
+  iconWidth: DEFAULT_ICON_SIZE,
+  iconHeight: DEFAULT_ICON_SIZE,
+  imageWidth: DEFAULT_PHOTO_WIDTH,
+  imageHeight: DEFAULT_PHOTO_HEIGHT,
+}));
+
+const defaultProcedures = [
+  { icon: "stomach", title: "Vamana", description: "Therapeutic emesis." },
+  { icon: "intestines", title: "Virechana", description: "Therapeutic purgation." },
+  { icon: "colon", title: "Basti", description: "Medicated enema procedures." },
+  { icon: "nose", title: "Nasya", description: "Nasal administration of prescribed preparations." },
+  { icon: "droplet", title: "Raktamokshana", description: "Bloodletting in selected clinical settings." },
+].map((procedure) => ({ ...procedure, iconImage: "", iconWidth: PROCEDURE_ICON_SIZE, iconHeight: PROCEDURE_ICON_SIZE }));
 
 /**
  * Panchakarma — website "/panchakarma" (vds_frontend/src/app/panchakarma, components/panchakarma/*).
- * Defaults are the website's content. The website shows the three Understanding steps and the
- * five classical procedures as single illustrations, so their texts come from the design.
+ * Defaults are the website's content, including bundled media for the Understanding steps.
  * The "Request a Consultation" form posts to /api/website/pages/panchakarma/consultation-requests.
  */
 export const panchakarmaPage: PageContentDefinition = {
   key: "panchakarma",
   title: "Panchakarma",
   path: "/panchakarma",
+
+  resolveSections(sections, forWebsite) {
+    const understanding = sections.understanding as { items?: Record<string, unknown>[] } | undefined;
+    const classicalProcedures = sections.classicalProcedures as { items?: Record<string, unknown>[] } | undefined;
+    return {
+      ...sections,
+      understanding: {
+        ...understanding,
+        items: (understanding?.items ?? defaultSteps).map((step) => {
+          const title = String(step.title).trim().toLowerCase();
+          const fallback = defaultSteps.find((defaultStep) => defaultStep.title.toLowerCase() === title)
+            ?? (step.icon === undefined ? defaultSteps.find(({ number }) => number === step.number) : undefined);
+          const icon = stepIcon.safeParse(step.icon).data ?? fallback?.icon ?? "leaf";
+          const uploadedIcon = typeof step.iconImage === "string" ? step.iconImage.trim() : "";
+          const image = typeof step.image === "string" ? step.image.trim() : "";
+          return {
+            ...step,
+            icon,
+            iconImage: uploadedIcon || (forWebsite ? `/panchakarma/steps/${icon}.webp` : ""),
+            iconWidth: iconDimension.safeParse(step.iconWidth).data ?? DEFAULT_ICON_SIZE,
+            iconHeight: iconDimension.safeParse(step.iconHeight).data ?? DEFAULT_ICON_SIZE,
+            image: image || fallback?.image || "",
+            imageAlt: step.imageAlt || (!image ? fallback?.imageAlt : "") || "",
+            imageWidth: photoDimension.safeParse(step.imageWidth).data ?? DEFAULT_PHOTO_WIDTH,
+            imageHeight: photoDimension.safeParse(step.imageHeight).data ?? DEFAULT_PHOTO_HEIGHT,
+          };
+        }),
+      },
+      classicalProcedures: {
+        ...classicalProcedures,
+        items: (classicalProcedures?.items ?? defaultProcedures).map((procedure) => {
+          const title = String(procedure.title).trim().toLowerCase();
+          const fallback = defaultProcedures.find((item) => item.title.toLowerCase() === title);
+          const icon = procedureIcon.safeParse(procedure.icon).data ?? fallback?.icon ?? "leaf";
+          const uploadedIcon = typeof procedure.iconImage === "string" ? procedure.iconImage.trim() : "";
+          const bundledIcon = icon === "leaf" ? "/panchakarma/steps/leaf.webp" : `/panchakarma/procedures/${icon}.webp`;
+          return {
+            ...procedure,
+            icon,
+            iconImage: uploadedIcon || (forWebsite ? bundledIcon : ""),
+            iconWidth: iconDimension.safeParse(procedure.iconWidth).data ?? PROCEDURE_ICON_SIZE,
+            iconHeight: iconDimension.safeParse(procedure.iconHeight).data ?? PROCEDURE_ICON_SIZE,
+          };
+        }),
+      },
+    };
+  },
 
   sections: {
     hero: section({
@@ -27,17 +124,21 @@ export const panchakarmaPage: PageContentDefinition = {
     understanding: section({
       heading: text(200),
       description: text(800),
-      // The website currently shows the three steps as one illustration
-      image: text(1000),
-      imageAlt: text(300),
+      image: text(1000).optional(),
+      imageAlt: text(300).optional(),
       items: list(
         {
           image: text(1000),
           number: text(20),
           title: required(120, "Every step needs a title."),
           description: text(300),
+          icon: stepIcon.optional(),
           iconImage: text(1000),
+          iconWidth: iconDimension.optional(),
+          iconHeight: iconDimension.optional(),
           imageAlt: text(300),
+          imageWidth: photoDimension.optional(),
+          imageHeight: photoDimension.optional(),
         },
         10,
       ),
@@ -45,9 +146,16 @@ export const panchakarmaPage: PageContentDefinition = {
     classicalProcedures: section({
       heading: text(200),
       note: text(500),
-      image: text(1000),
-      imageAlt: text(300),
-      items: list({ iconImage: text(1000), title: required(120, "Every procedure needs a name."), description: text(300) }, 10),
+      image: text(1000).optional(),
+      imageAlt: text(300).optional(),
+      items: list({
+        title: required(120, "Every procedure needs a name."),
+        description: text(300),
+        icon: procedureIcon.optional(),
+        iconImage: text(1000),
+        iconWidth: iconDimension.optional(),
+        iconHeight: iconDimension.optional(),
+      }, 10),
     }),
     supportingTherapies: section({
       heading: text(200),
@@ -133,27 +241,13 @@ export const panchakarmaPage: PageContentDefinition = {
       heading: "Understanding Panchakarma",
       description:
         "Panchakarma refers to a group of classical Ayurvedic procedures. A doctor assesses whether any procedure is suitable for you; every patient does not need every procedure.",
-      image: "/panchakarma/i2.webp",
-      imageAlt: "Understanding Panchakarma: 01 Preparation, 02 Selected procedures, 03 Aftercare",
-      items: [
-        { image: "", number: "01", title: "Preparation", description: "Consultation and preparatory care.", iconImage: "", imageAlt: "" },
-        { image: "", number: "02", title: "Selected procedures", description: "As advised by the doctor.", iconImage: "", imageAlt: "" },
-        { image: "", number: "03", title: "Aftercare", description: "Diet, routine and follow-up guidance.", iconImage: "", imageAlt: "" },
-      ],
+      items: defaultSteps,
     },
     classicalProcedures: {
       isActive: true,
       heading: "The five classical procedures",
       note: "These are specialised procedures requiring clinical assessment and qualified supervision. Availability must be confirmed with the clinic.",
-      image: "/panchakarma/i3.webp",
-      imageAlt: "The five classical procedures: Vamana, Virechana, Basti, Nasya, Raktamokshana",
-      items: [
-        { iconImage: "", title: "Vamana", description: "Therapeutic emesis." },
-        { iconImage: "", title: "Virechana", description: "Therapeutic purgation." },
-        { iconImage: "", title: "Basti", description: "Medicated enema procedures." },
-        { iconImage: "", title: "Nasya", description: "Nasal administration of prescribed preparations." },
-        { iconImage: "", title: "Raktamokshana", description: "Bloodletting in selected clinical settings." },
-      ],
+      items: defaultProcedures,
     },
     supportingTherapies: {
       isActive: true,

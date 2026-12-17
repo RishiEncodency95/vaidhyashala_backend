@@ -1,4 +1,26 @@
-import { PageContentDefinition, list, required, section, text } from "../pageContent.types";
+import { z } from "zod";
+import { PageContentDefinition, iconDimension, list, required, section, text } from "../pageContent.types";
+
+const DEFAULT_ICON_SIZE = 48;
+const iconName = z.enum(["flower", "sprout", "hand-heart", "leaf"]);
+
+const defaultCarePillars = [
+  {
+    icon: "flower",
+    title: "Listen with care",
+    description: "We take time to understand your health concerns, lifestyle and personal goals.",
+  },
+  {
+    icon: "sprout",
+    title: "Plan for the individual",
+    description: "We create personalised treatment plans that suit your unique needs.",
+  },
+  {
+    icon: "hand-heart",
+    title: "Guide at every step",
+    description: "We provide ongoing support and guidance to help you stay on track.",
+  },
+].map((pillar) => ({ ...pillar, iconImage: "", iconWidth: DEFAULT_ICON_SIZE, iconHeight: DEFAULT_ICON_SIZE }));
 
 /**
  * About Us — website "/about" (vds_frontend/src/app/about, components/about/*).
@@ -8,6 +30,28 @@ export const aboutUsPage: PageContentDefinition = {
   key: "about-us",
   title: "About Us",
   path: "/about",
+
+  resolveSections(sections, forWebsite) {
+    const care = sections.holisticCare as { items?: Record<string, unknown>[] };
+    return {
+      ...sections,
+      holisticCare: {
+        ...care,
+        items: (care.items ?? defaultCarePillars).map((pillar) => {
+          const defaultIcon = defaultCarePillars.find(({ title }) => title === pillar.title)?.icon ?? "leaf";
+          const icon = iconName.safeParse(pillar.icon).data ?? defaultIcon;
+          const uploadedImage = typeof pillar.iconImage === "string" ? pillar.iconImage.trim() : "";
+          return {
+            ...pillar,
+            icon,
+            iconImage: uploadedImage || (forWebsite ? `/about/pillars/${icon}.webp` : ""),
+            iconWidth: iconDimension.safeParse(pillar.iconWidth).data ?? DEFAULT_ICON_SIZE,
+            iconHeight: iconDimension.safeParse(pillar.iconHeight).data ?? DEFAULT_ICON_SIZE,
+          };
+        }),
+      },
+    };
+  },
 
   sections: {
     hero: section({
@@ -25,10 +69,19 @@ export const aboutUsPage: PageContentDefinition = {
       heading: text(200),
       paragraph1: text(1500),
       paragraph2: text(1500),
-      // The website currently shows the three pillars as one illustration
-      image: text(1000),
-      imageAlt: text(300),
-      items: list({ iconImage: text(1000), title: required(120, "Every pillar needs a title."), description: text(400) }, 6),
+      image: text(1000).optional(),
+      imageAlt: text(300).optional(),
+      items: list(
+        {
+          icon: iconName.or(z.literal("")).optional(),
+          iconImage: text(1000),
+          iconWidth: iconDimension.optional(),
+          iconHeight: iconDimension.optional(),
+          title: required(120, "Every pillar needs a title."),
+          description: text(400),
+        },
+        6,
+      ),
     }),
     approach: section({
       eyebrow: text(120),
@@ -99,25 +152,7 @@ export const aboutUsPage: PageContentDefinition = {
         "Vaidhyashala is an Ayurvedic clinic and Panchakarma centre dedicated to thoughtful, personalised care. We combine classical Ayurvedic wisdom with individualised consultations, Panchakarma therapies, yoga and lifestyle guidance to support your unique health journey.",
       paragraph2:
         "Our approach focuses on understanding your concerns, identifying the root causes and creating a care plan that is practical, sustainable and aligned with your lifestyle.",
-      image: "/about/i7.webp",
-      imageAlt: "Listen with care, Plan for the individual, Guide at every step",
-      items: [
-        {
-          iconImage: "",
-          title: "Listen with care",
-          description: "We take time to understand your health concerns, lifestyle and personal goals.",
-        },
-        {
-          iconImage: "",
-          title: "Plan for the individual",
-          description: "We create personalised treatment plans that suit your unique needs.",
-        },
-        {
-          iconImage: "",
-          title: "Guide at every step",
-          description: "We provide ongoing support and guidance to help you stay on track.",
-        },
-      ],
+      items: defaultCarePillars,
     },
     approach: {
       isActive: true,

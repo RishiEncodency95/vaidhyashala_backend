@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contactMobileSchema, contactNameSchema } from "../../utils/contactFields";
 
 const text = (max = 500) => z.string().trim().max(max);
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
@@ -70,19 +71,19 @@ export const saveDefaultProductSchema = z.object({
   body: productBody.extend({ category: z.union([objectId, slug]) }).strict(),
 });
 
-const mobile = z.string().trim().regex(/^[+\d][\d\s-]{6,18}$/, "Please enter a valid mobile number");
-
 export const createEnquirySchema = z.object({
   body: z
     .object({
-      name: text(100).min(1, "Please enter your name"),
-      mobile,
+      name: contactNameSchema,
+      mobile: contactMobileSchema,
       email: z.string().trim().email("Invalid email").max(200).optional().or(z.literal("")),
       // Free text on the page form; the modal also sends the product's id
-      productName: text(160).min(1, "Please tell us the product you are interested in"),
+      productName: z.string().trim().min(1, "Enter the product you are interested in.")
+        .max(160, "Use 160 characters or fewer for the product.")
+        .pipe(z.string().regex(/[\p{L}\p{N}]/u, "Enter a product name or code.")),
       productId: objectId.optional(),
       enquiryType: text(120).optional(),
-      message: text(2000).optional(),
+      message: z.string().trim().max(2000, "Use 2,000 characters or fewer for the message.").optional(),
       source: z.enum(["page-form", "product-modal"]).optional(),
     })
     .strict(),

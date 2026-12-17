@@ -293,14 +293,14 @@ export const seoController = {
       // Real crawl / Search Console telemetry for THIS route.
       const telemetry = record
         ? {
-            routeScore: record.score,
-            indexableWords: record.words,
-            internalLinks: record.inLinks,
-            lcpSeconds: record.lcp,
-            cls: record.cls,
-            searchConsole: searchMetricsFor(record),
-            crawlerIssue: record.issue === "short" ? "short meta description" : "none",
-          }
+          routeScore: record.score,
+          indexableWords: record.words,
+          internalLinks: record.inLinks,
+          lcpSeconds: record.lcp,
+          cls: record.cls,
+          searchConsole: searchMetricsFor(record),
+          crawlerIssue: record.issue === "short" ? "short meta description" : "none",
+        }
         : null;
 
       const requestedProvider = (
@@ -320,11 +320,11 @@ export const seoController = {
         : `Full Page Technical Audit Report for '${routePath}': no crawl telemetry is available for this route yet — run a site audit first, then re-generate this report.`;
       let positiveSignals: string[] = telemetry
         ? [
-            `[Metadata & Indexability] Page title '${currentTitle}' is ${currentTitle.length} characters${currentDesc ? ` and the meta description is ${currentDesc.length} characters` : " (no meta description set in the CMS)"}.`,
-            `[Content Depth] ${telemetry.indexableWords} indexable words supported by ${telemetry.internalLinks} internal links pointing at this route.`,
-            `[Core Web Vitals] Field LCP ${telemetry.lcpSeconds}s and CLS ${telemetry.cls} on this route.`,
-            `[Search Demand] ${telemetry.searchConsole.clicks} clicks from ${telemetry.searchConsole.impressions} impressions at average position ${telemetry.searchConsole.position}.`,
-          ]
+          `[Metadata & Indexability] Page title '${currentTitle}' is ${currentTitle.length} characters${currentDesc ? ` and the meta description is ${currentDesc.length} characters` : " (no meta description set in the CMS)"}.`,
+          `[Content Depth] ${telemetry.indexableWords} indexable words supported by ${telemetry.internalLinks} internal links pointing at this route.`,
+          `[Core Web Vitals] Field LCP ${telemetry.lcpSeconds}s and CLS ${telemetry.cls} on this route.`,
+          `[Search Demand] ${telemetry.searchConsole.clicks} clicks from ${telemetry.searchConsole.impressions} impressions at average position ${telemetry.searchConsole.position}.`,
+        ]
         : ["[Crawl Telemetry] No inventory record for this route — run a site audit to populate real page metrics."];
       let items: any[] = [
         {
@@ -376,7 +376,7 @@ export const seoController = {
           title: `Enhance Contextual Internal Links & Descriptive Anchor Text for ${pageTitle}`,
           whyItMatters: `Internal links pass PageRank equity throughout site architecture. Utilizing descriptive anchor text instead of generic text like 'click here' signals specific keyword relevance to destination routes.`,
           recommendedFix: `Incorporate 2-3 contextual internal links within body content pointing to exhibitor stall registration, visitor registration, and event schedule pages.`,
-          implementation: `<a href="/participate-as-exhibitor" className="font-bold text-emerald-400">Book Exhibitor Stall Space</a>`,
+          implementation: `<a href="/participate-as-exhibitor" className="font-semibold text-emerald-400">Book Exhibitor Stall Space</a>`,
           suggestedTitle: null,
           suggestedDescription: null,
           headingSuggestions: [],
@@ -400,11 +400,10 @@ Real-Time Crawled Page Data (measured — use these exact numbers, never invent 
 - Indexable words: ${telemetry ? telemetry.indexableWords : "unavailable"}
 - Internal links pointing here: ${telemetry ? telemetry.internalLinks : "unavailable"}
 - Field LCP / CLS: ${telemetry ? `${telemetry.lcpSeconds}s / ${telemetry.cls}` : "unavailable"}
-- Search Console: ${
-            telemetry
+- Search Console: ${telemetry
               ? `${telemetry.searchConsole.clicks} clicks, ${telemetry.searchConsole.impressions} impressions, CTR ${telemetry.searchConsole.ctr}%, average position ${telemetry.searchConsole.position}`
               : "unavailable"
-          }
+            }
 - Crawler issue flag: ${telemetry ? telemetry.crawlerIssue : "unavailable"}
 
 Write every recommendation for THIS route only. Quote the measured numbers above wherever you cite a metric, and prioritise the items that are actually wrong for this page.
@@ -510,7 +509,7 @@ Return ONLY valid JSON matching this schema:
       "title": "Enhance Contextual Internal Links & Descriptive Anchor Text",
       "whyItMatters": "Internal links pass PageRank equity throughout site architecture. Utilizing descriptive anchor text instead of generic text like 'click here' signals specific keyword relevance to destination routes.",
       "recommendedFix": "Incorporate 2-3 contextual internal links within body content pointing to exhibitor stall registration, visitor registration, and event schedule pages.",
-      "implementation": "<a href=\"/participate-as-exhibitor\" className=\"font-bold text-emerald-400\">Book Exhibitor Stall Space</a>",
+      "implementation": "<a href=\"/participate-as-exhibitor\" className=\"font-semibold text-emerald-400\">Book Exhibitor Stall Space</a>",
       "suggestedTitle": null,
       "suggestedDescription": null,
       "headingSuggestions": [],

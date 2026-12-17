@@ -66,8 +66,8 @@ export const sectionSchemas = {
     eyebrow: text(120),
     heading: text(200),
     description: text(500),
-    image: text(1000),
-    imageAlt: text(300),
+    image: text(1000).optional(),
+    imageAlt: text(300).optional(),
     items: list({ label: text(80).min(1, "Concern name is required"), iconImage: text(1000), link: text(300) }, 20),
   }),
   products: z.object({

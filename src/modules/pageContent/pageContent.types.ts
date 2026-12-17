@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contactMobileSchema, contactNameSchema } from "../../utils/contactFields";
 
 /** One website page managed from Pages & CMS */
 export interface PageContentDefinition {
@@ -11,6 +12,8 @@ export interface PageContentDefinition {
   sections: Record<string, z.ZodObject<z.ZodRawShape>>;
   /** Website content, used by the seed and "Sync / Reset Website Data" */
   defaults: Record<string, Record<string, unknown>>;
+  /** Resolve fields added after a page was saved and prepare section data for consumers. */
+  resolveSections?: (sections: Record<string, unknown>, forWebsite: boolean) => Record<string, unknown>;
   seoDefaults: Record<string, unknown>;
 }
 
@@ -20,6 +23,9 @@ export const text = (max = 500) => z.string().trim().max(max);
 export const required = (max: number, message: string) => z.string().trim().min(1, message).max(max);
 export const list = <T extends z.ZodRawShape>(shape: T, max = 30) => z.array(z.object(shape).strict()).max(max);
 export const section = <T extends z.ZodRawShape>(shape: T) => z.object({ isActive: z.boolean(), ...shape });
+export const pixelDimension = (max: number) => z.union([z.number(), z.string().trim().regex(/^\d+$/).transform(Number)])
+  .pipe(z.number().int().min(1).max(max));
+export const iconDimension = pixelDimension(256);
 
 /** Publish box + Page Settings. Unlike the home pages, these pages may be set to Draft. */
 export const pagePublishSchema = z.object({
@@ -37,23 +43,20 @@ export const pagePublishSchema = z.object({
 });
 
 /** Panchakarma "Request a Consultation" form */
+const clinicDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+
 export const consultationRequestSchema = z.object({
   body: z
     .object({
-      name: required(100, "Please enter your name"),
-      mobile: z.string().trim().regex(/^[+\d][\d\s-]{6,18}$/, "Please enter a valid mobile number"),
+      name: contactNameSchema,
+      mobile: contactMobileSchema,
       therapy: text(120).optional(),
-      preferredDate: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "Preferred date must be YYYY-MM-DD")
-        .refine((v) => {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const d = new Date(`${v}T00:00:00`);
-          return !Number.isNaN(d.getTime()) && d >= today;
-        }, "Preferred date cannot be in the past")
-        .optional()
-        .or(z.literal("")),
+      preferredDate: z.preprocess(
+        (value) => value === "" ? undefined : value,
+        z.iso.date("Enter a valid preferred date.")
+          .pipe(z.string().refine((date) => date >= clinicDate.format(new Date()), "Choose today or a future date."))
+          .optional(),
+      ),
     })
     .strict(),
 });
@@ -62,12 +65,16 @@ export const consultationRequestSchema = z.object({
 export const contactEnquirySchema = z.object({
   body: z
     .object({
-      name: required(100, "Please enter your full name"),
-      mobile: z.string().trim().regex(/^[+\d][\d\s-]{6,18}$/, "Please enter a valid mobile number"),
-      email: z.string().trim().email("Please enter a valid email").max(200).optional().or(z.literal("")),
-      enquiryAbout: required(120, "Please choose what your enquiry is about"),
-      message: required(3000, "Please enter your message"),
-      consent: z.literal(true, { message: "Please agree to be contacted about your enquiry" }),
+      name: contactNameSchema,
+      mobile: contactMobileSchema,
+      email: z.preprocess(
+        (value) => typeof value === "string" && !value.trim() ? undefined : value,
+        z.string().trim().toLowerCase().max(200, "Use 200 characters or fewer for the email address.")
+          .pipe(z.email("Enter a valid email address.")).optional(),
+      ),
+      enquiryAbout: required(120, "Select what your enquiry is about."),
+      message: z.string().trim().min(1, "Enter your message.").max(3000, "Use 3,000 characters or fewer for the message."),
+      consent: z.literal(true, "Please agree to be contacted about your enquiry."),
     })
     .strict(),
 });

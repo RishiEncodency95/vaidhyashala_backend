@@ -3,7 +3,7 @@ import { CmsPageContent } from "../../models/CmsPageContent.model";
 import { AppointmentRequest } from "../../models/home2/AppointmentRequest.model";
 import ContactEnquiry from "../../models/contact/contactEnquiry.model";
 import { ApiError } from "../../utils/ApiError";
-import { PageContentDefinition } from "./pageContent.types";
+import { consultationRequestSchema, contactEnquirySchema, type PageContentDefinition } from "./pageContent.types";
 import { PAGE_DEFINITIONS, getPageDefinition } from "./pages";
 
 export const requireDefinition = (key: string): PageContentDefinition => {
@@ -33,14 +33,15 @@ const getOrCreate = async (def: PageContentDefinition) => {
 const withAllSections = (def: PageContentDefinition, sections: Record<string, unknown> = {}) =>
   Object.fromEntries(Object.keys(def.sections).map((key) => [key, sections[key] ?? def.defaults[key]]));
 
-const toResponse = (def: PageContentDefinition, doc: { toObject: () => any }) => {
+const toResponse = (def: PageContentDefinition, doc: { toObject: () => any }, forWebsite = false) => {
   const page = doc.toObject();
+  const sections = withAllSections(def, page.sections);
   return {
     key: def.key,
     title: def.title,
     path: def.path,
     sectionOrder: Object.keys(def.sections),
-    sections: withAllSections(def, page.sections),
+    sections: def.resolveSections?.(sections, forWebsite) ?? sections,
     seo: page.seo,
     publish: page.publish,
     updatedBy: page.updatedBy,
@@ -102,7 +103,8 @@ export const updatePublish = async (key: string, data: Record<string, unknown>, 
 
 /** What the website needs for the page in one request. Hidden sections come back as null. */
 export const getPublicPage = async (key: string) => {
-  const page = await getPage(key);
+  const def = requireDefinition(key);
+  const page = toResponse(def, await getOrCreate(def), true);
   if (page.publish?.status === "Draft") throw ApiError.notFound("This page is not published.");
   const sections: Record<string, unknown> = {};
   for (const sectionKey of page.sectionOrder) {
@@ -130,9 +132,13 @@ export const seedPages = async ({ key, reset = false }: { key?: string; reset?: 
 
 /** Panchakarma "Request a Consultation": saved with the Home 2 appointment requests (source "panchakarma") */
 export const createConsultationRequest = async (
-  input: { name: string; mobile: string; therapy?: string; preferredDate?: string },
+  body: unknown,
   ip?: string,
 ) => {
+  const parsed = consultationRequestSchema.shape.body.safeParse(body);
+  if (!parsed.success) throw zodToApiError(parsed.error);
+  const input = parsed.data;
+
   const page = await getPage("panchakarma");
   const form = page.sections.requestForm as { isActive?: boolean; items?: Array<{ label: string; value: string }>; successMessage?: string };
   if (!form || form.isActive === false) throw ApiError.badRequest("Consultation requests are closed right now.");
@@ -140,7 +146,10 @@ export const createConsultationRequest = async (
   let therapy: { label: string; value: string } | undefined;
   if (input.therapy) {
     therapy = (form.items ?? []).find((t) => t.value === input.therapy);
-    if (!therapy) throw ApiError.badRequest("Please choose one of the listed therapies.");
+    if (!therapy) {
+      const message = "Please choose one of the listed therapies.";
+      throw ApiError.badRequest(message, [`therapy: ${message}`]);
+    }
   }
 
   const doc = await AppointmentRequest.create({
@@ -160,19 +169,19 @@ export const createConsultationRequest = async (
 };
 
 /** Contact Us "Send us an enquiry": saved with the existing contact enquiries (Admin → Contact Us Messages) */
-export const createContactEnquiry = async (input: {
-  name: string;
-  mobile: string;
-  email?: string;
-  enquiryAbout: string;
-  message: string;
-  consent: true;
-}) => {
+export const createContactEnquiry = async (body: unknown) => {
+  const parsed = contactEnquirySchema.shape.body.safeParse(body);
+  if (!parsed.success) throw zodToApiError(parsed.error);
+  const input = parsed.data;
+
   const page = await getPage("contact");
   const form = page.sections.enquiryForm as { isActive?: boolean; items?: Array<{ label: string; value: string }>; successMessage?: string };
   if (!form || form.isActive === false) throw ApiError.badRequest("Enquiries are closed right now.");
   const option = (form.items ?? []).find((o) => o.value === input.enquiryAbout);
-  if (!option) throw ApiError.badRequest("Please choose one of the listed enquiry options.");
+  if (!option) {
+    const message = "Choose one of the listed enquiry options.";
+    throw ApiError.badRequest(message, [`enquiryAbout: ${message}`]);
+  }
 
   const doc = await ContactEnquiry.create({
     name: input.name,

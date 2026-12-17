@@ -3,7 +3,7 @@ import { protect } from "../../middlewares/auth.middleware";
 import { requirePermission } from "../../middlewares/permission.middleware";
 import { validateRequest } from "../../middlewares/validate.middleware";
 import { seoSchema } from "../home1/home1.schema";
-import { consultationRequestSchema, contactEnquirySchema, pagePublishSchema } from "./pageContent.types";
+import { pagePublishSchema } from "./pageContent.types";
 import { enquiryLimiter } from "../../middlewares/rateLimiter.middleware";
 import * as controller from "./pageContent.controller";
 
@@ -28,13 +28,11 @@ export const pageContentPublicRouter = Router();
 pageContentPublicRouter.post(
   "/panchakarma/consultation-requests",
   enquiryLimiter,
-  validateRequest(consultationRequestSchema),
   controller.createConsultationRequest
 );
 pageContentPublicRouter.post(
   "/contact/enquiries",
   enquiryLimiter,
-  validateRequest(contactEnquirySchema),
   controller.createContactEnquiry
 );
 pageContentPublicRouter.get("/:pageKey", controller.getPublicPage);
