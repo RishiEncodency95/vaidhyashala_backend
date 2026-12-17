@@ -3,6 +3,7 @@ import { PageContentDefinition, list, required, section, text } from "../pageCon
 import { productPageImage } from "../../products/productImages";
 
 const count = z.coerce.number().int().min(1).max(60);
+const DEFAULT_USAGE_GUIDE_IMAGE = "/product-v2/guide-combined.webp";
 
 /**
  * Products — website "/products" (vds_frontend/src/app/products, components/products/*).
@@ -13,6 +14,16 @@ export const productsPage: PageContentDefinition = {
   key: "products",
   title: "Products",
   path: "/products",
+
+  resolveSections(sections) {
+    const productPage = sections.productPage as Record<string, unknown> | undefined;
+    if (!productPage) return sections;
+
+    const image = typeof productPage.guideImage === "string" ? productPage.guideImage.trim() : "";
+    // Existing CMS records may still refer to the old, separate portrait.
+    if (image && image.replace(/^\//, "") !== "product-v2/guide-woman.png") return sections;
+    return { ...sections, productPage: { ...productPage, guideImage: DEFAULT_USAGE_GUIDE_IMAGE } };
+  },
 
   sections: {
     hero: section({
@@ -198,7 +209,7 @@ export const productsPage: PageContentDefinition = {
       noReviewsText: "No reviews yet.",
       reviewsDescription: "Bought this product? Share your experience with our team at",
       guideHeading: "Product Specifications & Usage Guide",
-      guideImage: "/product-v2/guide-woman.png",
+      guideImage: DEFAULT_USAGE_GUIDE_IMAGE,
       exploreTitle: "Explore More",
       exploreHighlight: "Ayurvedic Essentials",
       exploreDescription: "Discover wellness products that complement your healing journey.",
