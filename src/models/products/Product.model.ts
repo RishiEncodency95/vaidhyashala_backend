@@ -31,6 +31,8 @@ export interface IProduct extends Document {
   howToStep1: string;
   howToStep2: string;
   howToStep3: string;
+  /** Single 600 × 1200 px image beside the usage guide */
+  guideImage: string;
   /** Key ingredients: one per line, e.g. "Amla (Emblica officinalis)" */
   keyIngredients: string;
   /** Precautions: one per line */
@@ -83,6 +85,7 @@ const productSchema = new Schema<IProduct>(
     howToStep1: str,
     howToStep2: str,
     howToStep3: str,
+    guideImage: str,
     keyIngredients: str,
     precautions: str,
     netQuantity: str,

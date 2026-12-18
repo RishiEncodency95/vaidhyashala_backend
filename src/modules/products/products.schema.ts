@@ -43,6 +43,7 @@ const productBody = z.object({
   howToStep1: text(300).optional(),
   howToStep2: text(300).optional(),
   howToStep3: text(300).optional(),
+  guideImage: text(1000).optional(),
   keyIngredients: text(1500).optional(),
   precautions: text(2000).optional(),
   netQuantity: text(120).optional(),
