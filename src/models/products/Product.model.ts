@@ -27,10 +27,12 @@ export interface IProduct extends Document {
   galleryImage3: string;
   /** Product video: an uploaded file (mp4/webm) or a YouTube link. Shown after the pictures. */
   video: string;
-  /** Usage guide 3 steps */
+  /** The first three usage guide steps */
   howToStep1: string;
   howToStep2: string;
   howToStep3: string;
+  /** Any subsequent usage guide steps, one per line */
+  additionalHowToSteps: string;
   /** Single 600 × 1200 px image beside the usage guide */
   guideImage: string;
   /** Key ingredients: one per line, e.g. "Amla (Emblica officinalis)" */
@@ -44,6 +46,8 @@ export interface IProduct extends Document {
   shelfLife: string;
   batchExpiry: string;
   countryOfOrigin: string;
+  /** Rows after the standard specifications, one Label: Value entry per line */
+  additionalSpecifications: string;
   /** Benefits, one per line: the first three are the badges under the title, all of them the Benefits tab (empty = from the product's text) */
   benefits: string;
   /** Star rating out of 5 and number of reviews, shown under the title (0 = hidden) */
@@ -53,6 +57,8 @@ export interface IProduct extends Document {
   happyCustomers: string;
   /** Picture beside the "About" text */
   aboutImage: string;
+  /** Uploaded image URLs keyed by their placement on this product page. */
+  mediaOverrides: Map<string, string>;
   isActive: boolean;
   order: number;
   createdAt: Date;
@@ -85,6 +91,7 @@ const productSchema = new Schema<IProduct>(
     howToStep1: str,
     howToStep2: str,
     howToStep3: str,
+    additionalHowToSteps: str,
     guideImage: str,
     keyIngredients: str,
     precautions: str,
@@ -94,11 +101,13 @@ const productSchema = new Schema<IProduct>(
     shelfLife: str,
     batchExpiry: str,
     countryOfOrigin: { type: String, trim: true, default: "India" },
+    additionalSpecifications: str,
     benefits: str,
     rating: { type: Number, default: 0, min: 0, max: 5 },
     reviewCount: { type: Number, default: 0, min: 0 },
     happyCustomers: str,
     aboutImage: str,
+    mediaOverrides: { type: Map, of: String, default: () => new Map() },
     isActive: { type: Boolean, default: true, index: true },
     order: { type: Number, default: 0 },
   },

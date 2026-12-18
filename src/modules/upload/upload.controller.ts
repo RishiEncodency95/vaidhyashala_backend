@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import multer from "multer";
 import cloudinary, { isCloudinaryConfigured } from "../../config/cloudinary";
 import asyncHandler from "../../utils/asyncHandler";
 import { ApiResponse } from "../../utils/ApiResponse";
@@ -18,17 +19,39 @@ async function getMaxImageUploadSizeKB(): Promise<number> {
   }
 }
 
-/**
- * Upload single file (Cloudinary primary, local fallback)
- * POST /api/uploads
- */
-export const uploadFile = asyncHandler(async (req: Request, res: Response) => {
+export const readProductImage = asyncHandler(async (req, res, next) => {
+  const maxKB = await getMaxImageUploadSizeKB();
+  const read = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: Math.floor(maxKB * 1024), files: 1, fields: 0 },
+    fileFilter: (_req, file, accept) => {
+      if (!file.mimetype.startsWith("image/") || /\.pdf$/i.test(file.originalname)) {
+        return accept(ApiError.badRequest("Please select an image file."));
+      }
+      accept(null, true);
+    },
+  }).single("file");
+
+  read(req, res, (error) => {
+    if (error instanceof multer.MulterError) {
+      return next(ApiError.badRequest(error.code === "LIMIT_FILE_SIZE"
+        ? `Images larger than ${maxKB} KB cannot be uploaded.`
+        : error.message));
+    }
+    next(error);
+  });
+});
+
+/** Upload one file to Cloudinary. */
+const handleUpload = (imageOnly: boolean) => asyncHandler(async (req: Request, res: Response) => {
   const file = req.file;
   if (!file) {
     throw ApiError.badRequest("No file uploaded. Please attach a file.");
   }
-
-  if (file.mimetype.startsWith("image/")) {
+  if (imageOnly && file.size === 0) {
+    throw ApiError.badRequest("The image file is empty.");
+  }
+  if (!imageOnly && file.mimetype.startsWith("image/")) {
     const maxKB = await getMaxImageUploadSizeKB();
     const fileKB = file.size / 1024;
     if (fileKB > maxKB) {
@@ -38,7 +61,7 @@ export const uploadFile = asyncHandler(async (req: Request, res: Response) => {
     }
   }
 
-  const folder = (req.query.folder as string) || "bharat-organic/content";
+  const folder = imageOnly ? "vaidhyashala/products" : (req.query.folder as string) || "bharat-organic/content";
 
   // Cloudinary only — deliberately no local-disk fallback. A silent local
   // fallback here is exactly how a batch of images ended up saved to
@@ -88,7 +111,7 @@ export const uploadFile = asyncHandler(async (req: Request, res: Response) => {
             },
             callback
           )
-        : cloudinary.uploader.upload_stream({ folder, resource_type: "auto" }, callback);
+        : cloudinary.uploader.upload_stream({ folder, resource_type: imageOnly ? "image" : "auto" }, callback);
       uploadStream.end(file.buffer);
     });
 
@@ -105,3 +128,6 @@ export const uploadFile = asyncHandler(async (req: Request, res: Response) => {
     throw ApiError.badRequest(cloudErr?.message || "Failed to upload file to Cloudinary");
   }
 });
+
+export const uploadFile = handleUpload(false);
+export const uploadProductImage = handleUpload(true);

@@ -3,6 +3,19 @@ import { contactMobileSchema, contactNameSchema } from "../../utils/contactField
 
 const text = (max = 500) => z.string().trim().max(max);
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
+const mediaSlot = z.string().max(64).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/, "Invalid product media placement");
+const mediaUrl = text(1000).refine((value) => {
+  if (!value) return true;
+  if (/\s|\\|[\u0000-\u001f\u007f]/.test(value)) return false;
+  if (value.startsWith("/")) return !value.startsWith("//");
+  if (!/^https?:\/\//i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname && !url.username && !url.password);
+  } catch {
+    return false;
+  }
+}, "Enter an HTTP(S) image URL or a site-relative image path.");
 const slug = z
   .string()
   .trim()
@@ -43,6 +56,7 @@ const productBody = z.object({
   howToStep1: text(300).optional(),
   howToStep2: text(300).optional(),
   howToStep3: text(300).optional(),
+  additionalHowToSteps: text(3000).optional(),
   guideImage: text(1000).optional(),
   keyIngredients: text(1500).optional(),
   precautions: text(2000).optional(),
@@ -52,11 +66,16 @@ const productBody = z.object({
   shelfLife: text(120).optional(),
   batchExpiry: text(160).optional(),
   countryOfOrigin: text(120).optional(),
+  additionalSpecifications: text(3000).refine(
+    (value) => value.split("\n").every((line) => !line.trim() || /^[^:]+:\s*\S/.test(line.trim())),
+    "Enter each additional specification as Label: Value.",
+  ).optional(),
   benefits: text(1500).optional(),
   rating: z.number().min(0).max(5).optional(),
   reviewCount: z.number().int().min(0).max(100000000).optional(),
   happyCustomers: text(60).optional(),
   aboutImage: text(1000).optional(),
+  mediaOverrides: z.record(mediaSlot, mediaUrl).optional(),
   isActive: z.boolean().optional(),
   order: z.number().int().min(0).optional(),
 });

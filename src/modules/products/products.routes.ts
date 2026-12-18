@@ -4,6 +4,7 @@ import { requirePermission } from "../../middlewares/permission.middleware";
 import { validateRequest } from "../../middlewares/validate.middleware";
 import { enquiryLimiter } from "../../middlewares/rateLimiter.middleware";
 import * as controller from "./products.controller";
+import { readProductImage, uploadProductImage } from "../upload/upload.controller";
 import {
   createCategorySchema,
   updateCategorySchema,
@@ -23,6 +24,7 @@ const canViewEnquiries = requirePermission("perm_enquiries_view", "perm_enquirie
 const canReplyEnquiries = requirePermission("perm_enquiries_reply");
 
 productsAdminRouter.use(protect);
+productsAdminRouter.post("/media", canEdit, readProductImage, uploadProductImage);
 
 productsAdminRouter.get("/categories", canView, controller.listCategories);
 productsAdminRouter.post("/categories", canEdit, validateRequest(createCategorySchema), controller.createCategory);

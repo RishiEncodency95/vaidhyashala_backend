@@ -155,19 +155,29 @@ export const createProduct = async (input: ProductInput) => {
   if (!slug) throw ApiError.badRequest("Please give the product a name with letters or numbers.");
   await assertProductSlugFree(slug);
   const order = input.order ?? (await Product.countDocuments()) + 1;
-  const product = await Product.create({ ...input, slug, order });
+  const { mediaOverrides, ...fields } = input;
+  const media = mediaOverrides && Object.fromEntries(Object.entries(mediaOverrides).filter(([, url]) => url));
+  const product = await Product.create({ ...fields, slug, order, ...(media ? { mediaOverrides: media } : {}) });
   return getProduct(String(product._id));
 };
 
 export const updateProduct = async (id: string, input: Partial<ProductInput>) => {
-  const product = await Product.findById(id);
+  const product = await Product.findById(id).select("slug").lean();
   if (!product) throw ApiError.notFound("Product not found.");
   if (input.category) await assertCategoryExists(input.category);
   if (input.slug !== undefined && input.slug !== product.slug) await assertProductSlugFree(input.slug, id);
-  const { category, ...rest } = input;
-  Object.assign(product, rest);
-  if (category) product.category = new Types.ObjectId(category);
-  await product.save();
+  const { mediaOverrides, ...fields } = input;
+  const set: Record<string, string | number | boolean | undefined> = { ...fields };
+  const unset: Record<string, 1> = {};
+  // Update each path atomically, including on older products without a media map yet.
+  for (const [placement, url] of Object.entries(mediaOverrides ?? {})) {
+    const path = `mediaOverrides.${placement}`;
+    if (url) set[path] = url;
+    else unset[path] = 1;
+  }
+  if (Object.keys(set).length || Object.keys(unset).length) {
+    await Product.updateOne({ _id: id }, { $set: set, $unset: unset }, { runValidators: true });
+  }
   return getProduct(id);
 };
 
